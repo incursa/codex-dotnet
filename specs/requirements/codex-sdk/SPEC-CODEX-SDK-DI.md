@@ -51,9 +51,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/incursa/openai-agents-dotnet/src/Incursa.OpenAI.Agents/README.md
-  - C:/src/incursa/chatkit-dotnet/src/Incursa.OpenAI.ChatKit.AspNetCore/ChatKitAspNetCoreServiceCollectionExtensions.cs
-  - C:/src/openai/codex/sdk/python/README.md
+  - Upstream incursa/openai-agents-dotnet/src/Incursa.OpenAI.Agents/README.md
+  - Upstream incursa/chatkit-dotnet/src/Incursa.OpenAI.ChatKit.AspNetCore/ChatKitAspNetCoreServiceCollectionExtensions.cs
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/README.md
 
 ## REQ-CODEX-SDK-DI-0261 Keep backend and protocol concerns out of the DI contract
 The DI surface MUST register the public client and its supporting options without requiring consumers to know about the internal transport implementation classes.
@@ -64,8 +64,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/incursa/openai-agents-dotnet/src/Incursa.OpenAI.Agents.Extensions/ServiceCollectionExtensions.cs
-  - C:/src/incursa/chatkit-dotnet/src/Incursa.OpenAI.ChatKit.AspNetCore/ChatKitAspNetCoreServiceCollectionExtensions.cs
+  - Upstream incursa/openai-agents-dotnet/src/Incursa.OpenAI.Agents.Extensions/ServiceCollectionExtensions.cs
+  - Upstream incursa/chatkit-dotnet/src/Incursa.OpenAI.ChatKit.AspNetCore/ChatKitAspNetCoreServiceCollectionExtensions.cs
 
 ## Service Collection Extensions
 
@@ -78,8 +78,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/incursa/openai-agents-dotnet/src/Incursa.OpenAI.Agents.Extensions/ServiceCollectionExtensions.cs
-  - C:/src/incursa/chatkit-dotnet/src/Incursa.OpenAI.ChatKit.AspNetCore/ChatKitAspNetCoreServiceCollectionExtensions.cs
+  - Upstream incursa/openai-agents-dotnet/src/Incursa.OpenAI.Agents.Extensions/ServiceCollectionExtensions.cs
+  - Upstream incursa/chatkit-dotnet/src/Incursa.OpenAI.ChatKit.AspNetCore/ChatKitAspNetCoreServiceCollectionExtensions.cs
 
 ## REQ-CODEX-SDK-DI-0263 Support both delegate-based and configuration-based registration
 The DI package SHOULD support both `Action<CodexClientOptions>` registration and `IConfiguration` binding for the Codex client options.
@@ -90,8 +90,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/incursa/openai-agents-dotnet/src/Incursa.OpenAI.Agents.Extensions/ServiceCollectionExtensions.cs
-  - C:/src/incursa/chatkit-dotnet/src/Incursa.OpenAI.ChatKit.AspNetCore/ChatKitAspNetCoreServiceCollectionExtensions.cs
+  - Upstream incursa/openai-agents-dotnet/src/Incursa.OpenAI.Agents.Extensions/ServiceCollectionExtensions.cs
+  - Upstream incursa/chatkit-dotnet/src/Incursa.OpenAI.ChatKit.AspNetCore/ChatKitAspNetCoreServiceCollectionExtensions.cs
 
 ## REQ-CODEX-SDK-DI-0264 Register the root client as a long-lived service
 The DI package MUST register the root Codex client as a singleton or an equivalent long-lived service so that one runtime instance owns one backend process or connection.
@@ -102,8 +102,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/incursa/openai-agents-dotnet/src/Incursa.OpenAI.Agents.Extensions/ServiceCollectionExtensions.cs
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/client.py
+  - Upstream incursa/openai-agents-dotnet/src/Incursa.OpenAI.Agents.Extensions/ServiceCollectionExtensions.cs
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/client.py
 
 ## REQ-CODEX-SDK-DI-0265 Delay runtime startup until first use
 The DI package MUST not start the Codex runtime during service registration.
@@ -114,8 +114,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/incursa/openai-agents-dotnet/src/Incursa.OpenAI.Agents.Extensions/ServiceCollectionExtensions.cs
-  - C:/src/incursa/chatkit-dotnet/src/Incursa.OpenAI.ChatKit.AspNetCore/ChatKitAspNetCoreServiceCollectionExtensions.cs
+  - Upstream incursa/openai-agents-dotnet/src/Incursa.OpenAI.Agents.Extensions/ServiceCollectionExtensions.cs
+  - Upstream incursa/chatkit-dotnet/src/Incursa.OpenAI.ChatKit.AspNetCore/ChatKitAspNetCoreServiceCollectionExtensions.cs
 
 ## Backend Registration
 
@@ -128,8 +128,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/exec.ts
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/client.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/exec.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/client.py
 
 ## REQ-CODEX-SDK-DI-0267 Register approval and notification collaborators as regular services
 The DI package SHOULD register approval handlers, notification observers, and serializer collaborators as normal services so hosts can replace them without custom factories.
@@ -140,8 +140,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/client.py
-  - C:/src/incursa/openai-agents-dotnet/src/Incursa.OpenAI.Agents.Extensions/ServiceCollectionExtensions.cs
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/client.py
+  - Upstream incursa/openai-agents-dotnet/src/Incursa.OpenAI.Agents.Extensions/ServiceCollectionExtensions.cs
 
 ## Packaging and Governance
 
@@ -154,8 +154,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/incursa/chatkit-dotnet/src/Incursa.OpenAI.ChatKit.AspNetCore/ChatKitAspNetCoreServiceCollectionExtensions.cs
-  - C:/src/incursa/openai-agents-dotnet/src/Incursa.OpenAI.Agents.Extensions/ServiceCollectionExtensions.cs
+  - Upstream incursa/chatkit-dotnet/src/Incursa.OpenAI.ChatKit.AspNetCore/ChatKitAspNetCoreServiceCollectionExtensions.cs
+  - Upstream incursa/openai-agents-dotnet/src/Incursa.OpenAI.Agents.Extensions/ServiceCollectionExtensions.cs
 
 ## REQ-CODEX-SDK-DI-0269 Maintain public API baseline files for shipped and unshipped surface area
 The SDK MUST maintain public API baseline files for every shipped assembly and treat them as part of the release gate.
@@ -166,9 +166,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/incursa/openai-agents-dotnet/src/Incursa.OpenAI.Agents/PublicAPI.Shipped.txt
-  - C:/src/incursa/openai-agents-dotnet/src/Incursa.OpenAI.Agents/PublicAPI.Unshipped.txt
-  - C:/src/incursa/openai-agents-dotnet/src/Incursa.OpenAI.Agents.Extensions/PublicAPI.Shipped.txt
+  - Upstream incursa/openai-agents-dotnet/src/Incursa.OpenAI.Agents/PublicAPI.Shipped.txt
+  - Upstream incursa/openai-agents-dotnet/src/Incursa.OpenAI.Agents/PublicAPI.Unshipped.txt
+  - Upstream incursa/openai-agents-dotnet/src/Incursa.OpenAI.Agents.Extensions/PublicAPI.Shipped.txt
 
 ## REQ-CODEX-SDK-DI-0270 Avoid direct OpenAI API coupling in the package graph
 The SDK package graph MUST avoid a hard dependency on the official OpenAI .NET library for Codex runtime operations.
@@ -179,6 +179,6 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/incursa/chatkit-dotnet/README.md
-  - C:/src/incursa/openai-agents-dotnet/README.md
-  - C:/src/openai/codex/sdk/python/README.md
+  - Upstream incursa/chatkit-dotnet/README.md
+  - Upstream incursa/openai-agents-dotnet/README.md
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/README.md

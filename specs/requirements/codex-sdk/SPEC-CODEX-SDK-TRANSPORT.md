@@ -53,9 +53,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0003
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/exec.ts
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/client.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/async_client.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/exec.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/client.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/async_client.py
 
 ## REQ-CODEX-SDK-TRANSPORT-0232 Expose backend capability selection
 The SDK MUST expose backend selection and capability information so callers can distinguish exec-style and app-server-style behavior before invoking backend-specific methods.
@@ -66,9 +66,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0003
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/models.py
-  - C:/src/openai/codex/sdk/python/docs/api-reference.md
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/models.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/docs/api-reference.md
 
 ## CLI Transport
 
@@ -81,9 +81,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0001
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/exec.ts
-  - C:/src/openai/codex/sdk/typescript/tests/exec.test.ts
-  - C:/src/openai/codex/sdk/typescript/README.md
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/exec.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/tests/exec.test.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/README.md
 
 ## REQ-CODEX-SDK-TRANSPORT-0234 Translate CLI configuration overrides deterministically
 The CLI transport MUST flatten nested configuration overrides into deterministic dotted `--config` assignments and reject unsupported values before dispatch.
@@ -94,9 +94,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0003
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/exec.ts
-  - C:/src/openai/codex/sdk/typescript/tests/run.test.ts
-  - C:/src/openai/codex/sdk/typescript/README.md
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/exec.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/tests/run.test.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/README.md
 
 ## REQ-CODEX-SDK-TRANSPORT-0235 Preserve CLI argument ordering
 The CLI transport MUST place resume arguments before image flags and forward local images as repeated `--image` arguments.
@@ -107,9 +107,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0003
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/tests/exec.test.ts
-  - C:/src/openai/codex/sdk/typescript/src/exec.ts
-  - C:/src/openai/codex/sdk/typescript/README.md
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/tests/exec.test.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/exec.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/README.md
 
 ## REQ-CODEX-SDK-TRANSPORT-0236 Honor CLI environment semantics
 The CLI transport MUST apply an explicit environment map without leaking ambient variables when the caller requests isolation, while still injecting SDK-required variables such as the API key and originator marker.
@@ -120,9 +120,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0003
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/tests/exec.test.ts
-  - C:/src/openai/codex/sdk/typescript/src/exec.ts
-  - C:/src/openai/codex/sdk/typescript/README.md
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/tests/exec.test.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/exec.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/README.md
 
 ## REQ-CODEX-SDK-TRANSPORT-0237 Honor cancellation and surface stderr tails
 The CLI transport MUST honor cancellation tokens by aborting the child process promptly and include a recent stderr tail in process-exit failures.
@@ -133,9 +133,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0003
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/tests/abort.test.ts
-  - C:/src/openai/codex/sdk/typescript/tests/exec.test.ts
-  - C:/src/openai/codex/sdk/typescript/src/exec.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/tests/abort.test.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/tests/exec.test.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/exec.ts
 
 ## App-Server Transport
 
@@ -148,9 +148,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0003
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/client.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/async_client.py
-  - C:/src/openai/codex/sdk/python/README.md
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/client.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/async_client.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/README.md
 
 ## REQ-CODEX-SDK-TRANSPORT-0239 Perform initialize and metadata normalization
 The app-server transport MUST perform the `initialize` and `initialized` handshake, normalize server metadata, and reject incomplete identity information unless the user-agent can supply the missing pieces.
@@ -163,9 +163,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0003
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/models.py
-  - C:/src/openai/codex/sdk/python/tests/test_public_api_signatures.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/models.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/tests/test_public_api_signatures.py
 
 ## REQ-CODEX-SDK-TRANSPORT-0240 Expose typed request methods for the app-server protocol
 The app-server transport MUST expose typed request methods for thread start, thread resume, thread list, thread read, thread fork, thread archive, thread unarchive, thread rename, thread compact, thread goal get, thread goal set, thread goal clear, turn start, turn steer, turn interrupt, model list, and account rate-limit read.
@@ -176,10 +176,10 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0003
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/client.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/async_client.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
-  - C:/src/openai/codex/codex-rs/app-server-protocol/src/protocol/v2/thread.rs
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/client.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/async_client.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/codex-rs/app-server-protocol/src/protocol/v2/thread.rs
 
 ## REQ-CODEX-SDK-TRANSPORT-0241 Preserve unknown notifications
 The app-server transport MUST preserve unknown or invalid notifications as structured fallback payloads rather than discarding them. It MUST also expose account rate-limit update notifications as a typed event when Codex sends `account/rateLimits/updated`, and thread goal notifications as typed events when Codex sends `thread/goal/updated` or `thread/goal/cleared`.
@@ -190,10 +190,10 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0003
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/client.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/models.py
-  - C:/src/openai/codex/sdk/python/tests/test_client_rpc_methods.py
-  - C:/src/openai/codex/codex-rs/app-server-protocol/src/protocol/v2/thread.rs
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/client.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/models.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/tests/test_client_rpc_methods.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/codex-rs/app-server-protocol/src/protocol/v2/thread.rs
 
 ## REQ-CODEX-SDK-TRANSPORT-0242 Enforce single active turn consumer
 The app-server transport MUST reject a second active turn consumer on the same client instance until the first consumer finishes or is disposed.
@@ -204,9 +204,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0003
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/client.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
-  - C:/src/openai/codex/sdk/python/tests/test_public_api_runtime_behavior.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/client.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/tests/test_public_api_runtime_behavior.py
 
 ## REQ-CODEX-SDK-TRANSPORT-0243 Support approval handling for runtime-initiated requests
 The app-server transport MUST allow a configurable approval handler for runtime-initiated requests and return a JSON object response for each handled request.
@@ -217,8 +217,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0003
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/client.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/errors.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/client.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/errors.py
 
 ## Serialization and Schema
 
@@ -231,9 +231,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0003
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/client.py
-  - C:/src/openai/codex/sdk/python/tests/test_client_rpc_methods.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/generated/v2_all.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/client.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/tests/test_client_rpc_methods.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/generated/v2_all.py
 
 ## REQ-CODEX-SDK-TRANSPORT-0245 Create and clean up temporary output-schema files
 The transport layer MUST create temporary output-schema files under the system temp directory and delete them after the run finishes or fails.
@@ -244,9 +244,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0003
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/outputSchemaFile.ts
-  - C:/src/openai/codex/sdk/typescript/src/thread.ts
-  - C:/src/openai/codex/sdk/typescript/tests/runStreamed.test.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/outputSchemaFile.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/thread.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/tests/runStreamed.test.ts
 
 ## Error Handling and Retry
 
@@ -259,9 +259,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0003
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/exec.ts
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/errors.py
-  - C:/src/openai/codex/sdk/python/examples/10_error_handling_and_retry/async.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/exec.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/errors.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/examples/10_error_handling_and_retry/async.py
 
 ## REQ-CODEX-SDK-TRANSPORT-0247 Classify retryable overload conditions
 The SDK MUST classify transient overload conditions so callers can retry them without parsing raw error strings.
@@ -272,9 +272,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/errors.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/retry.py
-  - C:/src/openai/codex/sdk/python/examples/10_error_handling_and_retry/async.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/errors.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/retry.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/examples/10_error_handling_and_retry/async.py
 
 ## REQ-CODEX-SDK-TRANSPORT-0248 Provide a bounded retry helper
 The SDK SHOULD provide a retry helper or policy for overload-classified operations with exponential backoff and jitter.
@@ -285,8 +285,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/retry.py
-  - C:/src/openai/codex/sdk/python/examples/10_error_handling_and_retry/async.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/retry.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/examples/10_error_handling_and_retry/async.py
 
 ## Capability and Compatibility
 
@@ -299,9 +299,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0003
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/client.py
-  - C:/src/openai/codex/sdk/python/docs/api-reference.md
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/client.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/docs/api-reference.md
 
 ## REQ-CODEX-SDK-TRANSPORT-0250 Keep direct OpenAI API usage out of the transport layer
 The transport layer MUST not route Codex runtime operations through the official OpenAI .NET library or any direct OpenAI API client.
@@ -312,6 +312,6 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0003
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/README.md
-  - C:/src/openai/codex/sdk/typescript/README.md
-  - C:/src/incursa/chatkit-dotnet/README.md
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/README.md
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/README.md
+  - Upstream incursa/chatkit-dotnet/README.md

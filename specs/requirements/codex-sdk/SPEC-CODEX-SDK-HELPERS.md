@@ -85,10 +85,10 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/threadOptions.ts
-  - C:/src/openai/codex/sdk/typescript/src/items.ts
-  - C:/src/openai/codex/sdk/typescript/src/events.ts
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/generated/v2_all.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/threadOptions.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/items.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/events.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/generated/v2_all.py
 
 ## Policy, Sandbox, and Session Hierarchies
 
@@ -121,8 +121,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/generated/v2_all.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/models.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/generated/v2_all.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/models.py
 
 ## Thread, Turn, and Model Metadata Helpers
 
@@ -151,8 +151,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/generated/v2_all.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/models.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/generated/v2_all.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/models.py
 
 ## Structured Input and Tool Helpers
 
@@ -184,8 +184,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/generated/v2_all.py
-  - C:/src/openai/codex/sdk/typescript/src/items.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/generated/v2_all.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/items.ts
 
 ## Concrete Thread Item Subtypes
 
@@ -216,8 +216,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/items.ts
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/generated/v2_all.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/items.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/generated/v2_all.py
 
 ## Concrete Thread Event Subtypes
 
@@ -243,8 +243,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0001
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/events.ts
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/models.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/events.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/models.py
 
 ## Config and Result Helpers
 
@@ -264,7 +264,7 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/codexOptions.ts
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/client.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/models.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/generated/v2_all.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/codexOptions.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/client.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/models.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/generated/v2_all.py
