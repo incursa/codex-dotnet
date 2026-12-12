@@ -19,11 +19,11 @@ else {
 $repoRoot = (Resolve-Path (Join-Path $scriptRoot '..')).Path
 
 if ([string]::IsNullOrWhiteSpace($ParityStatePath)) {
-    $ParityStatePath = Join-Path $repoRoot 'quality\upstream-parity.json'
+    $ParityStatePath = Join-Path $repoRoot 'quality' 'upstream-parity.json'
 }
 
 if ([string]::IsNullOrWhiteSpace($ReportPath)) {
-    $ReportPath = Join-Path $repoRoot 'quality\upstream-parity-gaps.md'
+    $ReportPath = Join-Path $repoRoot 'quality' 'upstream-parity-gaps.md'
 }
 
 if ([string]::IsNullOrWhiteSpace($UpstreamRepoPath)) {
@@ -31,7 +31,7 @@ if ([string]::IsNullOrWhiteSpace($UpstreamRepoPath)) {
 }
 
 if ([string]::IsNullOrWhiteSpace($UpstreamRepoPath)) {
-    $candidatePath = [System.IO.Path]::GetFullPath((Join-Path (Split-Path $repoRoot -Parent) '..\openai\codex'))
+    $candidatePath = [System.IO.Path]::GetFullPath((Join-Path $repoRoot '..' '..' 'openai' 'codex'))
     if (Test-Path -LiteralPath $candidatePath) {
         $UpstreamRepoPath = $candidatePath
     }
@@ -204,10 +204,8 @@ else {
 }
 
 if ($WriteReport) {
-    $reportDirectory = Split-Path -Parent $ReportPath
-    if (-not [string]::IsNullOrWhiteSpace($reportDirectory)) {
-        New-Item -ItemType Directory -Path $reportDirectory -Force | Out-Null
-    }
+    $ReportPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ReportPath)
+    [void][System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($ReportPath))
 
     [System.IO.File]::WriteAllText($ReportPath, $report.ToString(), [System.Text.UTF8Encoding]::new($false))
 }

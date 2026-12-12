@@ -55,8 +55,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/thread.ts
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/thread.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
 
 ## REQ-CODEX-SDK-LIFECYCLE-0287 Keep thread identity stable after assignment
 The SDK MUST keep a thread's identity stable after it is assigned by the runtime.
@@ -67,8 +67,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/thread.ts
-  - C:/src/openai/codex/sdk/python/tests/test_public_api_runtime_behavior.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/thread.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/tests/test_public_api_runtime_behavior.py
 
 ## REQ-CODEX-SDK-LIFECYCLE-0288 Serialize thread mutations through the transport
 The SDK MUST serialize thread mutation operations such as starting a turn, setting a name, and compacting a thread so they do not race each other on the same client instance.
@@ -79,8 +79,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/client.py
-  - C:/src/openai/codex/sdk/python/tests/test_public_api_runtime_behavior.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/client.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/tests/test_public_api_runtime_behavior.py
 
 ## Turn Lifecycle
 
@@ -93,8 +93,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
-  - C:/src/openai/codex/sdk/python/tests/test_public_api_runtime_behavior.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/tests/test_public_api_runtime_behavior.py
 
 ## REQ-CODEX-SDK-LIFECYCLE-0290 Enforce single-consumer streaming on a turn
 The SDK MUST allow only one active consumer of a turn stream at a time.
@@ -105,8 +105,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/tests/test_public_api_runtime_behavior.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/client.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/tests/test_public_api_runtime_behavior.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/client.py
 
 ## REQ-CODEX-SDK-LIFECYCLE-0291 Release the turn consumer slot when iteration ends
 The SDK MUST release the active turn consumer slot when stream iteration completes, faults, is canceled, or is disposed.
@@ -117,8 +117,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/client.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/client.py
 
 ## REQ-CODEX-SDK-LIFECYCLE-0292 Keep streaming events ordered
 The SDK MUST deliver streamed turn events in the order they are emitted by the runtime for the active turn.
@@ -129,8 +129,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/thread.ts
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/client.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/thread.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/client.py
 
 ## Run and Stream Methods
 
@@ -143,8 +143,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/thread.ts
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/_run.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/thread.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/_run.py
 
 ## REQ-CODEX-SDK-LIFECYCLE-0294 Implement `RunStreamedAsync` as the progress path
 The SDK MUST implement `CodexThread.RunStreamedAsync` as the progress path that exposes every streamed event for the active turn.
@@ -155,8 +155,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0001
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/thread.ts
-  - C:/src/openai/codex/sdk/typescript/README.md
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/thread.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/README.md
 
 ## REQ-CODEX-SDK-LIFECYCLE-0295 Expose `StartTurnAsync` for low-level turn control
 The SDK MUST expose `StartTurnAsync` so callers can hold a `CodexTurn` and decide later whether to stream, run, steer, or interrupt it.
@@ -167,8 +167,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0001
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/client.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/client.py
 
 ## REQ-CODEX-SDK-LIFECYCLE-0296 Keep steering and interruption turn-scoped
 The SDK MUST restrict `SteerAsync` and `InterruptAsync` to the turn they were created for.
@@ -179,8 +179,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
-  - C:/src/openai/codex/sdk/python/tests/test_public_api_runtime_behavior.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/tests/test_public_api_runtime_behavior.py
 
 ## Thread Operations
 
@@ -193,8 +193,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/client.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/client.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
 
 ## REQ-CODEX-SDK-LIFECYCLE-0298 Expose thread naming and compaction as thread-scoped operations
 The SDK MUST expose `SetNameAsync` and `CompactAsync` as thread-scoped operations that operate on the current thread identity.
@@ -205,8 +205,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/client.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/client.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
 
 ## REQ-CODEX-SDK-LIFECYCLE-0299 Keep sequential turn reuse deterministic
 The SDK MUST allow a thread to be reused for a later turn after the prior turn has completed, failed, or been interrupted.
@@ -217,9 +217,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/tests/run.test.ts
-  - C:/src/openai/codex/sdk/typescript/tests/runStreamed.test.ts
-  - C:/src/openai/codex/sdk/python/tests/test_public_api_runtime_behavior.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/tests/run.test.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/tests/runStreamed.test.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/tests/test_public_api_runtime_behavior.py
 
 ## REQ-CODEX-SDK-LIFECYCLE-0300 Preserve backend-specific state handling
 The SDK MUST preserve backend-specific state handling so the CLI transport can replay local history while the app-server transport can reuse a remote thread id.
@@ -230,5 +230,5 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/thread.ts
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/thread.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
