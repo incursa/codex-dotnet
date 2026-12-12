@@ -21,6 +21,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
@@ -39,6 +41,32 @@ jobs:
       - name: Validate protected-branch release workflow
         shell: pwsh
         run: ./scripts/Test-ReleaseWorkflow.ps1
+
+      - name: Exercise upstream parity review with local fixtures
+        shell: pwsh
+        run: ./scripts/Test-UpstreamParityReview.ps1
+
+      - name: Verify NOTICE generation from restored packages
+        shell: pwsh
+        run: |
+          $notice = Join-Path $env:RUNNER_TEMP 'fixture-NOTICE.md'
+          ./scripts/compliance/update-notice.ps1 -NoRestore -NoticePath $notice
+          if (-not (Test-Path -LiteralPath $notice -PathType Leaf)) { throw 'NOTICE output missing.' }
+          if (-not (Test-Path -LiteralPath 'artifacts/notice/package-list.json' -PathType Leaf)) {
+            throw 'Package inventory missing.'
+          }
+
+      - name: Check whitespace in submitted changes
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then
+            BASE=$(git merge-base "origin/$DEFAULT_BRANCH" HEAD)
+          fi
+          git diff --check "$BASE" HEAD --
+          git diff --check
 
       - name: Pack NuGet packages
         shell: pwsh

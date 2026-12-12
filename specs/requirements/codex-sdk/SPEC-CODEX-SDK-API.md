@@ -52,9 +52,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/README.md
-  - C:/src/openai/codex/sdk/python/README.md
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/README.md
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/README.md
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
 
 ## REQ-CODEX-SDK-API-0202 Model live handles and immutable data separately
 The SDK MUST model live runtime handles as classes and immutable inputs, events, items, results, and metadata as record-like data types, while keeping `CodexClientOptions` as the mutable configuration exception.
@@ -65,9 +65,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/models.py
-  - C:/src/openai/codex/sdk/typescript/src/thread.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/models.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/thread.ts
 
 ## REQ-CODEX-SDK-API-0203 Support client disposal
 `CodexClient` MUST implement `IAsyncDisposable` so the runtime transport is released when the client is disposed asynchronously.
@@ -78,9 +78,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/client.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
-  - C:/src/openai/codex/sdk/typescript/src/exec.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/client.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/exec.ts
 
 ## REQ-CODEX-SDK-API-0204 Expose runtime metadata and capabilities
 `CodexClient` MUST expose runtime metadata and capability information after startup, and its metadata normalization path recovers server identity from the user-agent when the server omits it.
@@ -91,9 +91,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/models.py
-  - C:/src/openai/codex/sdk/python/tests/test_public_api_signatures.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/models.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/tests/test_public_api_signatures.py
 
 ## REQ-CODEX-SDK-API-0205 Capture client configuration in options objects
 `CodexClientOptions` MUST capture runtime path selection, backend mode, configuration overrides, environment controls, client identity, and approval-handler settings in a mutable, binding-friendly options object.
@@ -104,9 +104,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/codexOptions.ts
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/client.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/codexOptions.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/client.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
 
 ## REQ-CODEX-SDK-API-0206 Expose client-level thread and model methods
 `CodexClient` MUST expose async methods for starting, resuming, forking, listing, reading, archiving, and unarchiving threads, and for listing models when the backend supports those operations.
@@ -117,9 +117,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/client.py
-  - C:/src/openai/codex/sdk/typescript/src/codex.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/client.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/codex.ts
 
 ## CodexThread
 
@@ -132,9 +132,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/thread.ts
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
-  - C:/src/openai/codex/sdk/python/tests/test_public_api_runtime_behavior.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/thread.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/tests/test_public_api_runtime_behavior.py
 
 ## REQ-CODEX-SDK-API-0208 Expose thread execution methods
 `CodexThread` MUST expose `RunAsync`, `RunStreamedAsync`, `StartTurnAsync`, `ReadAsync`, `SetNameAsync`, `CompactAsync`, `GetGoalAsync`, `SetGoalAsync`, `SetGoalStatusAsync`, and `ClearGoalAsync` methods that match the upstream conversation semantics.
@@ -145,9 +145,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/thread.ts
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
-  - C:/src/openai/codex/codex-rs/app-server-protocol/src/protocol/v2/thread.rs
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/thread.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/codex-rs/app-server-protocol/src/protocol/v2/thread.rs
 
 ## REQ-CODEX-SDK-API-0209 Define run-result selection rules
 `CodexRunResult` MUST expose `FinalResponse`, `Items`, and `Usage`, and the final-response selection logic prefers the last completed assistant message with a `final_answer` phase before falling back to the last phase-less assistant message.
@@ -158,9 +158,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/_run.py
-  - C:/src/openai/codex/sdk/python/tests/test_public_api_runtime_behavior.py
-  - C:/src/openai/codex/sdk/typescript/src/thread.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/_run.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/tests/test_public_api_runtime_behavior.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/thread.ts
 
 ## CodexTurn
 
@@ -173,9 +173,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
-  - C:/src/openai/codex/sdk/python/tests/test_public_api_runtime_behavior.py
-  - C:/src/openai/codex/sdk/typescript/src/thread.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/tests/test_public_api_runtime_behavior.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/thread.ts
 
 ## REQ-CODEX-SDK-API-0211 Capture per-turn overrides in dedicated options
 `CodexTurnOptions` MUST capture per-turn overrides such as structured output schema, model selection, sandbox policy, approval policy, service tier, reasoning hints, and a source attribution string for the trigger that initiated the turn. The source attribution MUST be retained on the resulting turn record. Cancellation flows through standard `CancellationToken` parameters on the public methods. `CodexServiceTier.Fast` MUST serialize to the current upstream fast-mode request value while preserving the stable public enum name. Reasoning effort MUST include the `Max` value and serialize it as `max`.
@@ -186,9 +186,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/turnOptions.ts
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
-  - C:/src/openai/codex/sdk/typescript/src/thread.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/turnOptions.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/thread.ts
 
 ## Query Options
 
@@ -201,9 +201,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/client.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/generated/v2_all.py
-  - C:/src/openai/codex/sdk/python/docs/api-reference.md
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/client.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/generated/v2_all.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/docs/api-reference.md
 
 ## Inputs and Items
 
@@ -216,9 +216,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/thread.ts
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/_inputs.py
-  - C:/src/openai/codex/sdk/python/docs/api-reference.md
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/thread.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/_inputs.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/docs/api-reference.md
 
 ## REQ-CODEX-SDK-API-0214 Preserve the thread item and event hierarchies
 The SDK MUST expose `CodexThreadEvent` and `CodexThreadItem` as polymorphic hierarchies that preserve the upstream discriminators and unknown fallback payloads, including app-server thread goal notifications, structured turn-plan updates, and plan item deltas.
@@ -229,10 +229,10 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/events.ts
-  - C:/src/openai/codex/sdk/typescript/src/items.ts
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/models.py
-  - C:/src/openai/codex/codex-rs/app-server-protocol/src/protocol/v2/thread.rs
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/events.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/items.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/models.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/codex-rs/app-server-protocol/src/protocol/v2/thread.rs
 
 ## Result and Metadata Shapes
 
@@ -245,10 +245,10 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/models.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/_run.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/generated/v2_all.py
-  - C:/src/openai/codex/codex-rs/app-server-protocol/src/protocol/v2/thread.rs
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/models.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/_run.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/generated/v2_all.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/codex-rs/app-server-protocol/src/protocol/v2/thread.rs
 
 ## Errors and Serialization
 
@@ -261,9 +261,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0003
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/errors.py
-  - C:/src/openai/codex/sdk/typescript/src/exec.ts
-  - C:/src/openai/codex/sdk/python/tests/test_public_api_runtime_behavior.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/errors.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/exec.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/tests/test_public_api_runtime_behavior.py
 
 ## REQ-CODEX-SDK-API-0217 Preserve idiomatic C# names and wire aliases
 Public members MUST use idiomatic PascalCase names while JSON serialization and deserialization preserve upstream wire aliases such as `threadId`, `turnId`, and `approvalPolicy`.
@@ -274,9 +274,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0003
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/tests/test_public_api_signatures.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/generated/v2_all.py
-  - C:/src/openai/codex/sdk/typescript/src/index.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/tests/test_public_api_signatures.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/generated/v2_all.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/index.ts
 
 ## REQ-CODEX-SDK-API-0218 Keep async canonical and sync omitted
 The SDK MUST NOT provide synchronous convenience wrappers for non-streaming operations.
@@ -287,9 +287,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0003
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
-  - C:/src/openai/codex/sdk/python/docs/api-reference.md
-  - C:/src/openai/codex/sdk/typescript/README.md
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/docs/api-reference.md
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/README.md
 
 ## REQ-CODEX-SDK-API-0219 Exclude direct OpenAI API dependency
 The public API MUST treat direct OpenAI API access as out of scope and must not require the official OpenAI .NET library for Codex runtime operations.
@@ -300,9 +300,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0003
 - Source Refs:
-  - C:/src/incursa/chatkit-dotnet/README.md
-  - C:/src/incursa/openai-agents-dotnet/README.md
-  - C:/src/openai/codex/sdk/python/README.md
+  - Upstream incursa/chatkit-dotnet/README.md
+  - Upstream incursa/openai-agents-dotnet/README.md
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/README.md
 
 ## REQ-CODEX-SDK-API-0220 Preserve commentary-only completion semantics
 `CodexRunResult` and the streaming event model MUST preserve the upstream rule that commentary-only turns can complete without a final response.
@@ -313,6 +313,6 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0003
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/_run.py
-  - C:/src/openai/codex/sdk/python/tests/test_public_api_runtime_behavior.py
-  - C:/src/openai/codex/sdk/python/docs/api-reference.md
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/_run.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/tests/test_public_api_runtime_behavior.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/docs/api-reference.md

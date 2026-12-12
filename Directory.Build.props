@@ -6,7 +6,6 @@
     <Authors>Samuel McAravey</Authors>
     <Company>Incursa</Company>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
-    <PackageIcon>package-icon.png</PackageIcon>
     <PackageProjectUrl>https://github.com/incursa/codex-dotnet</PackageProjectUrl>
     <RepositoryUrl>https://github.com/incursa/codex-dotnet</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
@@ -18,4 +17,5 @@
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <ContinuousIntegrationBuild Condition="'$(ContinuousIntegrationBuild)' == '' and ('$(CI)' == 'true' or '$(TF_BUILD)' == 'True' or '$(GITHUB_ACTIONS)' == 'true')">true</ContinuousIntegrationBuild>
   </PropertyGroup>
+  <Import Project="NuGet/PackageIcon.props" />
 </Project>

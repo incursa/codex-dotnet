@@ -238,4 +238,8 @@ Known gaps and maintenance risks:
 - Upstream Codex SDK parity must be refreshed when Python or TypeScript SDK behavior changes.
 - `Exec` intentionally lacks app-server-only lifecycle and control capabilities.
 
+Run `pwsh -NoProfile -File scripts/Test-UpstreamParityReview.ps1` to exercise the upstream comparison with temporary Git history. The fixture checks both the default report location and an explicit output directory without changing tracked reports.
+
+The API snapshot tests require both checked-in baseline files. Restore missing files from source control. Use `UPDATE_PUBLIC_API_BASELINES=1` only for an intentional refresh of the shipped snapshots, then review the resulting diff with the variable unset.
+
 Before a release candidate, maintainers should have a clean local build, test, pack, and `git diff --check` result, plus explicit notes about any skipped live Codex checks.
