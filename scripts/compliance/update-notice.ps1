@@ -61,7 +61,7 @@ function Get-PrimarySolutionPath {
     )
 
     if (-not [string]::IsNullOrWhiteSpace($RequestedPath)) {
-        return (Resolve-Path (Join-Path $RepositoryRoot $RequestedPath)).Path
+        return (Resolve-Path -LiteralPath ([System.IO.Path]::GetFullPath($RequestedPath, $RepositoryRoot))).Path
     }
 
     $candidates = @(@(
@@ -106,7 +106,7 @@ function Get-PackageMetadata {
 
     $packageIdLower = $PackageId.ToLowerInvariant()
     $versionLower = $Version.ToLowerInvariant()
-    $nuspecPath = Join-Path $script:GlobalPackagesPath "$packageIdLower\$versionLower\$packageIdLower.nuspec"
+    $nuspecPath = Join-Path $script:GlobalPackagesPath $packageIdLower $versionLower "$packageIdLower.nuspec"
     $nuspecContent = $null
 
     if (Test-Path $nuspecPath) {
@@ -213,13 +213,13 @@ function Get-AdditionalNoticeFiles {
     return @($allNotices)
 }
 
-$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+$repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..' '..')).Path
 $script:GlobalPackagesPath = [System.Environment]::GetFolderPath("UserProfile")
-$script:GlobalPackagesPath = Join-Path $script:GlobalPackagesPath ".nuget\packages"
+$script:GlobalPackagesPath = Join-Path $script:GlobalPackagesPath '.nuget' 'packages'
 $solutionFullPath = Get-PrimarySolutionPath -RepositoryRoot $repoRoot -RequestedPath $SolutionPath
 $solutionName = Split-Path -Leaf $solutionFullPath
-$noticeFullPath = Join-Path $repoRoot $NoticePath
-$artifactDir = Join-Path $repoRoot "artifacts\notice"
+$noticeFullPath = [System.IO.Path]::GetFullPath($NoticePath, $repoRoot)
+$artifactDir = Join-Path $repoRoot 'artifacts' 'notice'
 
 New-Item -ItemType Directory -Path $artifactDir -Force | Out-Null
 
@@ -356,14 +356,14 @@ try {
     $lines.Add("If a package reports `Unknown`, inspect its NuGet gallery page and package payload before redistribution.")
 
     $newContent = ($lines -join [Environment]::NewLine) + [Environment]::NewLine
-    $existingContent = if (Test-Path $noticeFullPath) { Get-Content $noticeFullPath -Raw } else { "" }
+    $existingContent = if (Test-Path -LiteralPath $noticeFullPath) { Get-Content -LiteralPath $noticeFullPath -Raw } else { "" }
 
     if ((Get-NormalizedNoticeContent -Content $existingContent) -eq (Get-NormalizedNoticeContent -Content $newContent)) {
         Write-Host "NOTICE content is unchanged aside from the generated timestamp."
         return
     }
 
-    $newContent | Set-Content -Path $noticeFullPath -Encoding utf8
+    $newContent | Set-Content -LiteralPath $noticeFullPath -Encoding utf8
 }
 finally {
     Pop-Location

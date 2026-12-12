@@ -55,9 +55,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/thread.ts
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
-  - C:/src/openai/codex/sdk/python/docs/api-reference.md
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/thread.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/docs/api-reference.md
 
 ## CodexClient
 
@@ -70,9 +70,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/codex.ts
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/client.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/codex.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/client.py
 
 ## CodexThread
 
@@ -85,10 +85,10 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/thread.ts
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
-  - C:/src/openai/codex/sdk/python/docs/api-reference.md
-  - C:/src/openai/codex/codex-rs/app-server-protocol/src/protocol/v2/thread.rs
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/thread.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/docs/api-reference.md
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/codex-rs/app-server-protocol/src/protocol/v2/thread.rs
 
 ## CodexTurn
 
@@ -101,9 +101,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
-  - C:/src/openai/codex/sdk/python/tests/test_public_api_runtime_behavior.py
-  - C:/src/openai/codex/sdk/typescript/src/thread.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/tests/test_public_api_runtime_behavior.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/thread.ts
 
 ## Options and Queries
 
@@ -116,11 +116,11 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/codexOptions.ts
-  - C:/src/openai/codex/sdk/typescript/src/threadOptions.ts
-  - C:/src/openai/codex/sdk/typescript/src/turnOptions.ts
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/client.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/codexOptions.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/threadOptions.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/turnOptions.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/client.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
 
 ## Inputs and Items
 
@@ -133,11 +133,11 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/thread.ts
-  - C:/src/openai/codex/sdk/typescript/src/events.ts
-  - C:/src/openai/codex/sdk/typescript/src/items.ts
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/_inputs.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/models.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/thread.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/events.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/items.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/_inputs.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/models.py
 
 ## Results, Metadata, and Capability
 
@@ -150,10 +150,10 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/_run.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/models.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/generated/v2_all.py
-  - C:/src/openai/codex/codex-rs/app-server-protocol/src/protocol/v2/thread.rs
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/_run.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/models.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/generated/v2_all.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/codex-rs/app-server-protocol/src/protocol/v2/thread.rs
 
 ## Errors and DI
 
@@ -166,9 +166,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/exec.ts
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/errors.py
-  - C:/src/openai/codex/sdk/python/tests/test_public_api_runtime_behavior.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/exec.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/errors.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/tests/test_public_api_runtime_behavior.py
 
 ## REQ-CODEX-SDK-CATALOG-0309 Expose async DI extension methods
 The optional DI package MUST expose `AddCodex`-style `IServiceCollection` extension methods and register the async-only Codex client surface without exposing transport internals.
@@ -179,9 +179,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/incursa/openai-agents-dotnet/src/Incursa.OpenAI.Agents.Extensions/ServiceCollectionExtensions.cs
-  - C:/src/incursa/chatkit-dotnet/src/Incursa.OpenAI.ChatKit.AspNetCore/ChatKitAspNetCoreServiceCollectionExtensions.cs
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/client.py
+  - Upstream incursa/openai-agents-dotnet/src/Incursa.OpenAI.Agents.Extensions/ServiceCollectionExtensions.cs
+  - Upstream incursa/chatkit-dotnet/src/Incursa.OpenAI.ChatKit.AspNetCore/ChatKitAspNetCoreServiceCollectionExtensions.cs
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/client.py
 
 ## REQ-CODEX-SDK-CATALOG-0310 Expose supporting enum and value-object types
 The SDK MUST expose supporting enum and value-object types for backend selection, thread status, thread goal status, session source, git metadata, model availability metadata, model service-tier metadata, model upgrade metadata, input modality, reasoning effort options, turn-plan steps, and thread sort and source filters.
@@ -192,9 +192,9 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0003
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/threadOptions.ts
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/generated/v2_all.py
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/models.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/threadOptions.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/generated/v2_all.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/models.py
 
 ## Async Omission
 
@@ -207,8 +207,8 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/thread.ts
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/api.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/thread.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/api.py
 
 ## REQ-CODEX-SDK-CATALOG-0312 Use asynchronous disposal for the root client
 `CodexClient` MUST use `IAsyncDisposable` rather than `IDisposable`.
@@ -219,5 +219,5 @@ Trace:
 - Verified By:
   - VER-CODEX-SDK-0002
 - Source Refs:
-  - C:/src/openai/codex/sdk/typescript/src/exec.ts
-  - C:/src/openai/codex/sdk/python/src/codex_app_server/client.py
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript/src/exec.ts
+  - https://github.com/openai/codex/blob/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python/src/codex_app_server/client.py
