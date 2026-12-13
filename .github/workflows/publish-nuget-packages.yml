@@ -7,11 +7,11 @@ on:
   workflow_dispatch:
     inputs:
       request_signed_promotion:
-        description: Qualify for separate public promotion approval (upload blocked)
+        description: Prepare an attested batch for separate public promotion approval
         type: boolean
         default: false
       sign_only:
-        description: Qualify for signing only (upload blocked)
+        description: Prepare an attested batch for signing only
         type: boolean
         default: false
       version:
@@ -62,8 +62,11 @@ jobs:
           else
             version="${GITHUB_REF_NAME#v}"
           fi
-          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          [[ "${#version}" -le 80 && "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
           echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Verify pinned batch policy files
+        run: sha256sum --strict --check .github/signing/producer-guard.sha256
 
       - name: Build, test and pack the selected version
         shell: bash
@@ -79,14 +82,8 @@ jobs:
           done
           python3 -I -B scripts/test-signing-handoff.py "$VERSION"
 
-      - name: Require reviewed multi-package inside-out signing before upload
-        if: github.event_name == 'workflow_dispatch'
-        run: |
-          echo "::error::Signing requires a reviewed central profile and matching producer guard for both assemblies. Outer-only signing is prohibited."
-          exit 1
-
       - name: Retain the qualified signing input
-        if: inputs.sign_only || inputs.request_signed_promotion
+        if: github.event_name == 'workflow_dispatch' && (inputs.sign_only || inputs.request_signed_promotion)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: qualified-packages
@@ -95,6 +92,11 @@ jobs:
           retention-days: 7
 
   construct-nuget:
+    outputs:
+      profile: ${{ steps.guard.outputs.profile }}
+      mode: ${{ steps.guard.outputs.mode }}
+      destination: ${{ steps.guard.outputs.destination }}
+      version: ${{ steps.guard.outputs.version }}
     if: >-
       github.event_name == 'workflow_dispatch' && (inputs.sign_only || inputs.request_signed_promotion) &&
       github.repository_id == '1190914687' && github.ref == 'refs/heads/main' &&
@@ -113,7 +115,10 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+          ref: ${{ github.sha }}
           sparse-checkout: .github/signing
+      - name: Verify pinned batch policy files
+        run: sha256sum --strict --check .github/signing/producer-guard.sha256
       - name: Bind the qualified payloads to this run
         env:
           GH_TOKEN: ${{ github.token }}
@@ -139,19 +144,39 @@ jobs:
         with:
           subject-name: ${{ env.CANDIDATE }}.zip
           subject-digest: sha256:${{ steps.request.outputs.artifact-digest }}
+      - name: Verify the attested package batch against its ownership profile
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNED_ONLY: ${{ vars.SIGNED_RELEASES_ONLY }}
+          SOURCE_ARTIFACT: ${{ steps.request.outputs.artifact-id }}
+          SOURCE_DIGEST: ${{ steps.request.outputs.artifact-digest }}
+        run: python3 -I -B .github/signing/producer_batch_guard.py candidate
       - name: Record operator handoff after attestation
         env:
+          PROFILE: ${{ steps.guard.outputs.profile }}
+          MODE: ${{ steps.guard.outputs.mode }}
+          DESTINATION: ${{ steps.guard.outputs.destination }}
+          VERSION: ${{ steps.guard.outputs.version }}
+          REQUESTED_VERSION: ${{ inputs.version }}
+          SIGN_ONLY: ${{ inputs.sign_only }}
+          PROMOTION: ${{ inputs.request_signed_promotion }}
           ARTIFACT_ID: ${{ steps.request.outputs.artifact-id }}
           DIGEST: ${{ steps.request.outputs.artifact-digest }}
         run: |
           set -euo pipefail
+          [[ "$PROFILE" == 8628c054b3ebc920473ab246e91177921ca9e07dd4c8ee1e8608a6957ed4a5b3 ]]
+          [[ "$VERSION" == "$REQUESTED_VERSION" ]]
+          [[ "$SIGN_ONLY:$PROMOTION:$MODE:$DESTINATION" == true:false:sign-only:sign-only ||
+             "$SIGN_ONLY:$PROMOTION:$MODE:$DESTINATION" == false:true:request-signed-promotion:public ]]
           [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ && "$DIGEST" =~ ^[0-9a-f]{64}$ ]]
           {
             echo '### Signing candidate'
-            echo 'Wait for the entire run, including any promotion approval, to succeed before submission.'
-            jq -r '"Destination: " + (.artifactMetadata.publicationDestination // "sign-only")' "$RUNNER_TEMP/candidate/release-manifest.json"
-            destination=$(jq -er '.artifactMetadata.publicationDestination // "sign-only"' "$RUNNER_TEMP/candidate/release-manifest.json")
-            jq -cn --arg source_repository "$GITHUB_REPOSITORY" --arg destination "$destination" \
+            echo 'Hold submission until this run succeeds and inside-out signing is activated for this exact revision, version and batch profile.'
+            echo 'Never submit this batch for package-only signing.'
+            printf 'Source revision: %s\n' "$GITHUB_SHA"
+            printf 'Batch profile SHA-256: %s\nVersion: %s\nDestination: %s\n' "$PROFILE" "$VERSION" "$DESTINATION"
+            jq -cn --arg source_repository "$GITHUB_REPOSITORY" --arg destination "$DESTINATION" \
               --arg source_run "$GITHUB_RUN_ID" --arg source_attempt "$GITHUB_RUN_ATTEMPT" \
               --arg source_artifact "$ARTIFACT_ID" --arg source_digest "$DIGEST" \
               '{$source_repository,$source_run,$source_attempt,$source_artifact,$source_digest,$destination}'
@@ -159,7 +184,12 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   approve-signed-promotion:
-    if: inputs.request_signed_promotion && !inputs.sign_only
+    if: >-
+      inputs.request_signed_promotion && !inputs.sign_only &&
+      needs.construct-nuget.outputs.mode == 'request-signed-promotion' &&
+      needs.construct-nuget.outputs.destination == 'public' &&
+      needs.construct-nuget.outputs.version == inputs.version &&
+      needs.construct-nuget.outputs.profile == '8628c054b3ebc920473ab246e91177921ca9e07dd4c8ee1e8608a6957ed4a5b3'
     needs: construct-nuget
     runs-on: ubuntu-latest
     timeout-minutes: 5
