@@ -194,15 +194,25 @@ Remove-Item Env:UPDATE_PUBLIC_API_BASELINES
 
 Version tags run qualification only. After packing both Release projects into
 `artifacts/packages`, run `python3 -I -B scripts/test-signing-handoff.py`.
-The check uses local package bytes and a temporary manifest. It cannot request
-signatures, publish packages or authorize a release.
+The check builds temporary archives for both signing modes and uses local
+artifact responses to exercise the producer guard. It cannot request signatures,
+publish packages or authorize a release.
 
 The two libraries form one release. Each first-party DLL must be signed and
 verified before its containing package is signed. Manual dispatch requires a
 fresh protected main run, signed releases enabled and exactly one signing mode.
-Keep uploads blocked unless a reviewed central ownership profile and matching
-producer guard cover both packages. Promotion also requires separate approval
-and central verification. Never push packages or symbols directly.
+The workflow prepares an attested candidate and verifies both packages.
+Hold submission until inside-out signing is activated for the exact revision,
+version and profile. Never submit the libraries for package-only signing.
+Promotion requires a fresh public candidate, separate approval and central
+verification. Never push packages or symbols directly.
+
+When updating the signing policy, take both guard modules from the same
+reviewed revision and include only the ownership record for this repository.
+Verify the policy checksums, canonical profile digest, workflow and package
+identities together. The attested archive must pass readback against that
+profile before the workflow reports a handoff or admits a promotion for review.
+Central authorization must cover the exact source revision, version and profile.
 
 ## Security and Credentials
 

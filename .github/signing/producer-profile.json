@@ -1,0 +1,33 @@
+{
+  "repository": "incursa/codex-dotnet",
+  "workflow": ".github/workflows/publish-nuget-packages.yml",
+  "job": "construct-nuget",
+  "repository_id": 1190914687,
+  "authors": "Samuel McAravey",
+  "packages": [
+    {
+      "id": "Incursa.OpenAI.Codex",
+      "project": "src/Incursa.OpenAI.Codex/Incursa.OpenAI.Codex.csproj",
+      "members": [
+        {
+          "path": "lib/net10.0/Incursa.OpenAI.Codex.dll",
+          "framework": "net10.0",
+          "assembly": "Incursa.OpenAI.Codex",
+          "role": "library"
+        }
+      ]
+    },
+    {
+      "id": "Incursa.OpenAI.Codex.Extensions",
+      "project": "src/Incursa.OpenAI.Codex.Extensions/Incursa.OpenAI.Codex.Extensions.csproj",
+      "members": [
+        {
+          "path": "lib/net10.0/Incursa.OpenAI.Codex.Extensions.dll",
+          "framework": "net10.0",
+          "assembly": "Incursa.OpenAI.Codex.Extensions",
+          "role": "library"
+        }
+      ]
+    }
+  ]
+}

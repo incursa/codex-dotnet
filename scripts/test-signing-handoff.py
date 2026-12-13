@@ -1,5 +1,6 @@
 """Exercise candidate preparation using local Release builds. No upload or signing."""
 import hashlib
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -14,7 +15,11 @@ from xml.etree import ElementTree
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
-SIGNING = runpy.run_path(str(ROOT / ".github/signing/prepare-nuget.py"))
+POLICY = ROOT / ".github/signing"
+SIGNING = runpy.run_path(str(POLICY / "prepare-nuget.py"))
+BATCH = runpy.run_path(str(POLICY / "producer_batch_guard.py"))
+PROFILE = json.loads((POLICY / "producer-profile.json").read_bytes(), object_pairs_hook=BATCH["guard"].unique)
+BINDING = "8628c054b3ebc920473ab246e91177921ca9e07dd4c8ee1e8608a6957ed4a5b3"
 PACKAGES = SIGNING["PACKAGES"]
 require = SIGNING["require"]
 
@@ -50,6 +55,63 @@ def check_rejections(source, files, work):
             reject(message)
 
 
+def check_batch(folder, version, commit, public):
+    """Verify the same artifact lookup and ZIP bytes as the producer, entirely in memory."""
+    tests = TestCase()
+    repo = SIGNING["REPOSITORY"]
+    owner = 1190914687
+    workflow = ".github/workflows/publish-nuget-packages.yml"
+    tests.assertEqual(BATCH["digest"](PROFILE), BINDING)
+    tests.assertEqual(PROFILE["job"], "construct-nuget")
+    tests.assertEqual([p["id"] for p in PROFILE["packages"]], list(PACKAGES))
+    event = dict(repository=dict(full_name=repo, id=owner, private=False, fork=False, default_branch="main"),
+                 inputs=dict(version=version, sign_only=str(not public).lower(),
+                             request_signed_promotion=str(public).lower()))
+    env = dict(SIGNED_ONLY="true", GITHUB_REPOSITORY=repo, GITHUB_REPOSITORY_ID=str(owner),
+               GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_RUN_ATTEMPT="1", GITHUB_RUN_ID="101",
+               GITHUB_REF="refs/heads/main", GITHUB_REF_PROTECTED="true", GITHUB_SHA=commit,
+               GITHUB_WORKFLOW_REF=f"{repo}/{workflow}@refs/heads/main", GITHUB_WORKFLOW_SHA=commit,
+               SOURCE_ARTIFACT="202")
+    run = dict(id=101, head_sha=commit, head_branch="main", repository_id=owner, head_repository_id=owner)
+    endpoint = f"repos/{repo}/actions/artifacts/202"
+    files = {p.name: p.read_bytes() for p in folder.iterdir()}
+
+    def verify(*, contents=files, profile=PROFILE, source=run, **changes):
+        buffer = BytesIO()
+        with ZipFile(buffer, "w") as archive:
+            for name, data in contents.items():
+                archive.writestr(name, data)
+        blob = buffer.getvalue()
+        digest = hashlib.sha256(blob).hexdigest()
+        record = dict(id=202, name="candidate-nuget-101-1", expired=False, workflow_run=source,
+                      size_in_bytes=len(blob), digest="sha256:" + digest)
+        responses = {endpoint: json.dumps(record), endpoint + "/zip": blob}
+        with patch.object(BATCH["guard"], "api", side_effect=responses.__getitem__):
+            return BATCH["candidate"](profile, event, dict(env, SOURCE_DIGEST=digest) | changes)
+
+    destination = "public" if public else "sign-only"
+    mode = "request-signed-promotion" if public else "sign-only"
+    tests.assertEqual(verify(), dict(profile=BINDING, version=version, mode=mode, destination=destination))
+    for changes in (dict(SIGNED_ONLY="false"), dict(GITHUB_RUN_ATTEMPT="2"), dict(GITHUB_REF_PROTECTED="false"),
+                    dict(GITHUB_WORKFLOW_SHA="0" * 40), dict(SOURCE_DIGEST="0" * 64),
+                    dict(profile=dict(PROFILE, packages=PROFILE["packages"][:1])),
+                    dict(source=dict(run, head_repository_id=1))):
+        with tests.assertRaises(ValueError):
+            verify(**changes)
+
+    # Recompute the outer ZIP hash so these mutations exercise the inner checks.
+    manifest = json.loads(files["release-manifest.json"])
+    for change in (dict(artifactMetadata={} if public else {"publicationDestination": "public"}),
+                   dict(artifacts=manifest["artifacts"][:1]), dict(sourceCommitSha="0" * 40)):
+        altered = json.dumps(dict(manifest, **change)).encode()
+        with tests.assertRaises(ValueError):
+            verify(contents=files | {"release-manifest.json": altered})
+    for item in manifest["artifacts"]:
+        with tests.assertRaisesRegex(ValueError, "Wrong package digest"):
+            verify(contents=files | {item["file"]: b"altered"})
+    print(f"Verified {mode} batch and rejection cases offline")
+
+
 def qualify(version):
     source = ROOT / "artifacts/packages"
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
@@ -75,8 +137,15 @@ def qualify(version):
                         "Incorrect package artwork")
             shutil.copyfile(path, inputs / filename)
 
+        public = Path(work) / "promotion"
+        staging = shutil.copytree(inputs, Path(work) / "promotion-inputs")
+        with patch.dict(os.environ, SIGN_ONLY="false", PROMOTION="true"):
+            SIGNING["prepare"](staging, public, "nuget-packages", PACKAGES, 128 * 1024 ** 2)
+        check_batch(public, version, commit, public=True)
+
         target = Path(work) / "candidate"
         SIGNING["prepare"](inputs, target, "nuget-packages", PACKAGES, 128 * 1024 ** 2)
+        check_batch(target, version, commit, public=False)
         manifest = json.loads((target / "release-manifest.json").read_bytes())
         require(manifest["artifactMetadata"] == {} and manifest["releaseVersion"] == version
                 and manifest["sourceCommitSha"] == commit and manifest["sourceRepository"] == env["GITHUB_REPOSITORY"]

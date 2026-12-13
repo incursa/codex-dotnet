@@ -76,4 +76,6 @@ jobs:
           dotnet pack src/Incursa.OpenAI.Codex.Extensions/Incursa.OpenAI.Codex.Extensions.csproj --configuration Release --no-build --output artifacts/packages /p:ContinuousIntegrationBuild=true
 
       - name: Exercise the signing handoff offline
-        run: python3 -I -B scripts/test-signing-handoff.py
+        run: |
+          sha256sum --strict --check .github/signing/producer-guard.sha256
+          python3 -I -B scripts/test-signing-handoff.py
