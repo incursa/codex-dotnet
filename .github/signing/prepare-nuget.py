@@ -11,8 +11,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 ENV = os.environ
+REPOSITORY = "incursa/codex-dotnet"
+CORE = "Incursa.OpenAI.Codex"
+PACKAGES = (CORE, CORE + ".Extensions")
+RIO_ICON = "285afd328504cf349935ac7f2f42956dde3c087e1736058356df9b1d19d71b11"
 MANIFEST = "release-manifest.json"
-VERSION = r"(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?"
+VERSION = r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}"
 FILE = r"[A-Za-z0-9][A-Za-z0-9._+-]{0,180}"
 
 
@@ -80,21 +84,22 @@ def package_index(rows):
 
 def prepare(source, target, kind, identities, limit):
     expected = set(identities)
-    require(expected and len(expected) == len(identities), "Invalid signing policy")
-    target.mkdir()
+    require(expected == set(PACKAGES) and len(identities) == len(PACKAGES), "Invalid signing policy")
+    require(ENV["GITHUB_REPOSITORY"] == REPOSITORY and re.fullmatch("[0-9a-f]{40}", ENV["GITHUB_SHA"]),
+            "Unexpected package source")
+    require(ENV.get("SIGNED_ONLY") == "true" and (ENV.get("SIGN_ONLY"), ENV.get("PROMOTION"))
+            in {("true", "false"), ("false", "true")}, "Choose one signed release mode")
     items = []
     versions = set()
-    for path, identity, version, metadata in list(payloads(source, expected)):
+    for path, identity, version, metadata in payloads(source, expected):
         require(identity in expected and re.fullmatch(FILE, path.name), "Unexpected payload")
         expected.remove(identity)
         require(len(version) <= 80 and re.fullmatch(VERSION, version, re.ASCII), "Invalid version")
         versions.add(version)
-        output = target / path.name
-        path.rename(output)
-        items.append({"file": output.name, "metadata": metadata, "sha256": digest(output)})
+        items.append({"file": path.name, "metadata": metadata, "sha256": digest(path)})
     require(not expected and len(versions) == 1, "Missing payloads or mixed versions")
-    requested = ENV.get("REQUESTED_VERSION", "").strip().removeprefix("v")
-    require(not requested or requested in versions, "Package differs from the requested version")
+    requested = ENV["REQUESTED_VERSION"]
+    require(requested in versions, "Package differs from the requested version")
     if (source / MANIFEST).exists():
         qualified = json.loads((source / MANIFEST).read_text(encoding="utf-8-sig"))
         require(qualified["artifactKind"] == kind
@@ -106,17 +111,17 @@ def prepare(source, target, kind, identities, limit):
                 and package_index(qualified["artifacts"])
                 == package_index(items),
                 "Qualified manifest disagrees with the package bytes or source")
-    require(len(items) <= 64, "Atomic set exceeds signing service capacity")
     manifest = {
         "schemaVersion": 1, "artifactKind": kind, "releaseVersion": versions.pop(),
         "sourceRepository": ENV["GITHUB_REPOSITORY"], "sourceCommitSha": ENV["GITHUB_SHA"],
         "createdAt": datetime.now(timezone.utc).isoformat(), "artifacts": items,
         "artifactMetadata": {}, "evidence": [],
     }
-    if ENV.get("PROMOTION") == "true":
-        require(ENV.get("SIGN_ONLY") == "false" and ENV.get("SIGNED_ONLY") == "true",
-                "Promotion requires explicit cutover and cannot be combined with sign-only")
+    if ENV["PROMOTION"] == "true":
         manifest["artifactMetadata"]["publicationDestination"] = "public"
+    target.mkdir()
+    for item in items:
+        (source / item["file"]).rename(target / item["file"])
     (target / MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     require(sum(p.stat().st_size for p in target.iterdir()) <= limit, "Candidate exceeds size limit")
 
@@ -124,7 +129,7 @@ def prepare(source, target, kind, identities, limit):
 def main():
     kind = ENV["PROFILE"]
     require(kind == "nuget-packages", "Unexpected signing profile")
-    limit = 1024 ** 3
+    limit = 128 * 1024 ** 2
     with TemporaryDirectory(dir=ENV["RUNNER_TEMP"]) as tmp:
         root = Path(tmp)
         archive = download(root, limit)
@@ -134,14 +139,43 @@ def main():
         prepare(source, Path(ENV["RUNNER_TEMP"]) / "candidate", kind, json.loads(ENV["IDENTITIES"]), limit)
 
 
+def check_library(package, node, identity, version):
+    assembly = f"lib/net10.0/{identity}"
+    names = package.namelist()
+    core, = [name for name in names if re.fullmatch(
+        r"package/services/metadata/core-properties/[a-f0-9]{32}\.psmdcp", name)]
+    expected = {"_rels/.rels", "[Content_Types].xml", core, identity + ".nuspec",
+                "README.md", "icon.png", assembly + ".dll", assembly + ".xml"}
+    require(len(names) == len(expected) and set(names) == expected, "Unexpected package inventory")
+    require(hashlib.sha256(package.read("icon.png")).hexdigest() == RIO_ICON, "Unexpected package artwork")
+    for field, value in (("authors", "Samuel McAravey"), ("icon", "icon.png"),
+                         ("readme", "README.md"), ("license", "Apache-2.0")):
+        element, = node.findall("{*}" + field)
+        require(element.text == value, "Unexpected package metadata")
+    repository, = node.findall("{*}repository")
+    require(repository.get("type") == "git" and repository.get("url") == f"https://github.com/{REPOSITORY}"
+            and repository.get("commit") == ENV["GITHUB_SHA"], "Unexpected package provenance")
+    dependencies, = node.findall("{*}dependencies")
+    group, = dependencies.findall("{*}group")
+    require(len(dependencies) == 1, "Unexpected dependency group")
+    require(group.get("targetFramework") == "net10.0", "Unexpected package framework")
+    local = [(dep.get("id"), dep.get("version")) for dep in group
+             if dep.get("id", "").casefold().startswith("incursa.")]
+    require(local == ([] if identity == CORE else [(CORE, version)]), "Unexpected first-party dependency")
+
+
 def payloads(source, expected):
     import xml.etree.ElementTree as xml
 
     for path in sorted(source.iterdir()):
-        if path.suffix.lower() != ".nupkg" or path.name.endswith(".symbols.nupkg"):
+        if path.name == MANIFEST:
             continue
+        require(path.suffix == ".nupkg", "Unexpected signing input")
         with zipfile.ZipFile(path) as package:
             entries = package.infolist()
+            require(len(entries) <= 512 and sum(e.file_size for e in entries) <= 128 * 1024 ** 2
+                    and all(e.orig_filename == e.filename and 0 < e.file_size <= 32 * 1024 ** 2
+                            for e in entries), "Unexpected library layout")
             require(not any(e.filename.lower() == ".signature.p7s" for e in entries),
                     "Package already signed")
             [entry] = [e for e in entries if e.filename.lower().endswith(".nuspec")]
@@ -154,6 +188,8 @@ def payloads(source, expected):
             package_id = node.findtext("{*}id")
             version = node.findtext("{*}version")
             require(path.name == f"{package_id}.{version}.nupkg", "Package identity mismatch")
+            require(package_id in expected, "Unexpected package identity")
+            check_library(package, node, package_id, version)
             yield path, package_id, version, {"packageId": package_id, "packageVersion": version}
 
 

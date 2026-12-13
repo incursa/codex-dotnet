@@ -143,7 +143,7 @@ dotnet run -c Release --project benchmarks/Incursa.OpenAI.Codex.Benchmarks.cspro
 
 ## Release and Versioning
 
-The package version is stored in `Directory.Build.props`. Releases should be cut with `scripts/release.ps1` instead of hand-editing the version or tag. The current parity release is expected to be `2.5.0`, based on 34 public API additions and zero removals.
+The package version is stored in `Directory.Build.props`. Releases should be cut with `scripts/release.ps1` instead of hand-editing the version or tag.
 
 The release script supports the protected-main workflow used by this repository:
 
@@ -190,7 +190,19 @@ dotnet test tests/Incursa.OpenAI.Codex.Tests/Incursa.OpenAI.Codex.Tests.csproj -
 Remove-Item Env:UPDATE_PUBLIC_API_BASELINES
 ```
 
-Package publishing is handled from tags by `.github/workflows/publish-nuget-packages.yml`, but local readiness should be proven with build, test, and pack commands before relying on any workflow.
+### Signed NuGet packages
+
+Version tags run qualification only. After packing both Release projects into
+`artifacts/packages`, run `python3 -I -B scripts/test-signing-handoff.py`.
+The check uses local package bytes and a temporary manifest. It cannot request
+signatures, publish packages or authorize a release.
+
+The two libraries form one release. Each first-party DLL must be signed and
+verified before its containing package is signed. Manual dispatch requires a
+fresh protected main run, signed releases enabled and exactly one signing mode.
+Keep uploads blocked unless a reviewed central ownership profile and matching
+producer guard cover both packages. Promotion also requires separate approval
+and central verification. Never push packages or symbols directly.
 
 ## Security and Credentials
 
