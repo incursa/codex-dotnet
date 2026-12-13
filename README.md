@@ -1,6 +1,11 @@
 # Incursa.OpenAI.Codex
 
+[![NuGet version](https://img.shields.io/nuget/v/Incursa.OpenAI.Codex)](https://www.nuget.org/packages/Incursa.OpenAI.Codex/)
+[![NuGet downloads for Incursa.OpenAI.Codex](https://img.shields.io/nuget/dt/Incursa.OpenAI.Codex)](https://www.nuget.org/packages/Incursa.OpenAI.Codex/)
+
 `Incursa.OpenAI.Codex` is an async-only .NET client for the local Codex runtime. It launches the `codex` executable as a subprocess, so the machine running your app must already have Codex installed and authenticated.
+
+[Codex Telegram](https://github.com/incursa/codex-telegram) uses this client to keep a conversation going across messages. Its [runtime adapter](https://github.com/incursa/codex-telegram/blob/main/src/Incursa.Codex.Telegram/Services/CodexRuntimeClient.cs) shows how to start a thread, resume it by ID, or fork it to explore a different approach.
 
 The packages target .NET 10 (`net10.0`). Install the core package in an
 application that has the local Codex CLI installed and authenticated:
@@ -16,9 +21,9 @@ the CLI or provide direct hosted API access. Use
 
 Source documentation lives in `docs/` and is mirrored into `incursa-docs` for publication. Edit the source repository docs only; do not edit the mirrored output.
 
-The public package is young, but the code comes from day-to-day Incursa Codex automation work rather than a throwaway wrapper. Incursa has processed more than 10,000 Codex messages while hardening local subprocess orchestration, streamed events, typed results, and failure handling around this SDK family.
+## Client features
 
-It provides:
+Incursa has processed more than 10,000 Codex messages in its own automation while refining how the SDK manages subprocesses, streams events, and handles failures.
 
 - [`CodexClient`](src/Incursa.OpenAI.Codex/CodexClient.cs) for starting and managing Codex conversations
 - [`CodexThread`](src/Incursa.OpenAI.Codex/CodexClient.cs) and [`CodexTurn`](src/Incursa.OpenAI.Codex/CodexClient.cs) for stateful and turn-level control
@@ -31,8 +36,8 @@ Use this SDK when you want a C# wrapper around the local Codex CLI and its threa
 
 - Good fit: repo-aware automation, server-side orchestration, and workflows that delegate work to a local Codex install.
 - Use the OpenAI SDK when you want direct API calls from .NET.
-- Use ChatKit when you want a hosted chat UI surface.
-- Use the Agents SDK when you want higher-level agent orchestration.
+- Use [ChatKit for .NET](https://github.com/incursa/chatkit-dotnet) to host ChatKit endpoints in ASP.NET Core.
+- Use [Agents for .NET](https://github.com/incursa/openai-agents-dotnet) to coordinate agents, tools, and handoffs with the OpenAI Responses API.
 - `CodexClientOptions.ApiKey` and `CodexClientOptions.BaseUrl` are forwarded to the Codex subprocess; they do not remove the local Codex installation requirement.
 - If you want a no-throw preflight for the local executable, call `await client.IsCodexAvailableAsync()` before `InitializeAsync()` or any turn operation.
 
