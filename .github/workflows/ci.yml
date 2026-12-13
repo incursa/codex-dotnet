@@ -74,3 +74,6 @@ jobs:
           New-Item -ItemType Directory -Force artifacts/packages | Out-Null
           dotnet pack src/Incursa.OpenAI.Codex/Incursa.OpenAI.Codex.csproj --configuration Release --no-build --output artifacts/packages /p:ContinuousIntegrationBuild=true
           dotnet pack src/Incursa.OpenAI.Codex.Extensions/Incursa.OpenAI.Codex.Extensions.csproj --configuration Release --no-build --output artifacts/packages /p:ContinuousIntegrationBuild=true
+
+      - name: Exercise the signing handoff offline
+        run: python3 -I -B scripts/test-signing-handoff.py
