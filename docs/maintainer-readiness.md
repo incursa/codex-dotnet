@@ -204,8 +204,8 @@ fresh protected main run, signed releases enabled and exactly one signing mode.
 The workflow prepares an attested candidate and verifies both packages.
 Hold submission until inside-out signing is activated for the exact revision,
 version and profile. Never submit the libraries for package-only signing.
-Promotion requires a fresh public candidate, separate approval and central
-verification. Never push packages or symbols directly.
+The central workflow collects eligible requests after the producer succeeds.
+Review signing and NuGet.org publication together. Never push packages or symbols directly.
 
 When updating the signing policy, take both guard modules from the same
 reviewed revision and include only the ownership record for this repository.
