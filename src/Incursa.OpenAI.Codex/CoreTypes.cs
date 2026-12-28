@@ -245,6 +245,15 @@ public sealed record CodexModelServiceTier
 /// <summary>Single-file update metadata returned by Codex.</summary>
 public sealed record CodexFileUpdateChange
 {
+    /// <summary>Environment URI of the file.</summary>
+    public string? PathUri { get; init; }
+
+    /// <summary>Destination path of a rename.</summary>
+    public string? MovePath { get; init; }
+
+    /// <summary>Environment URI of the destination.</summary>
+    public string? MovePathUri { get; init; }
+
     /// <summary>The unified diff for the file change.</summary>
     public string Diff { get; init; } = "";
 
@@ -381,6 +390,12 @@ public sealed record CodexUsage
 /// </summary>
 public sealed record CodexAccountRateLimitsResult
 {
+    /// <summary>Account associated with the limits.</summary>
+    public string? AccountId { get; init; }
+
+    /// <summary>Whether ordinary usage is allowed.</summary>
+    public bool? OrdinaryUsageAllowed { get; init; }
+
     /// <summary>
     /// Gets the reported rate-limit buckets in stable display order.
     /// </summary>
@@ -398,6 +413,9 @@ public sealed record CodexAccountRateLimitsResult
 /// </summary>
 public sealed record CodexAccountReadResult
 {
+    /// <summary>Identifier of the current ChatGPT user.</summary>
+    public string? UserId { get; init; }
+
     /// <summary>
     /// Gets the active account, if one is configured.
     /// </summary>
@@ -414,6 +432,12 @@ public sealed record CodexAccountReadResult
 /// </summary>
 public sealed record CodexAccount
 {
+    /// <summary>Selected workspace name.</summary>
+    public string? WorkspaceName { get; init; }
+
+    /// <summary>Whether Codex manages provider credentials.</summary>
+    public bool? UsesCodexManagedCredentials { get; init; }
+
     /// <summary>
     /// Gets the account discriminator reported by the runtime.
     /// </summary>
@@ -521,6 +545,15 @@ public sealed record CodexCancelLoginResult
 /// </summary>
 public sealed record CodexRateLimitSnapshot
 {
+    /// <summary>Model associated with the limit.</summary>
+    public string? NormalModelSlug { get; init; }
+
+    /// <summary>Whether the configured spend control has been reached.</summary>
+    public bool? SpendControlReached { get; init; }
+
+    /// <summary>Spend limit and remaining allowance when supplied.</summary>
+    public JsonObject? IndividualLimit { get; init; }
+
     /// <summary>
     /// Gets the optional account credit state associated with this limit.
     /// </summary>
@@ -630,6 +663,12 @@ public sealed record CodexThreadGoal
 /// <summary>Result of executing a Codex run request.</summary>
 public sealed record CodexRunResult
 {
+    /// <summary>Terminal record with timing and identifiers.</summary>
+    public CodexTurnRecord? Turn { get; init; }
+
+    /// <summary>Latest aggregate turn diff, when reported.</summary>
+    public string? Diff { get; init; }
+
     /// <summary>Thread items returned by the run.</summary>
     public IReadOnlyList<CodexThreadItem> Items { get; init; } = [];
 
@@ -643,6 +682,24 @@ public sealed record CodexRunResult
 /// <summary>Recorded state for a single thread turn.</summary>
 public sealed record CodexTurnRecord
 {
+    /// <summary>Caller-supplied correlation identifier.</summary>
+    public string? ClientTurnId { get; init; }
+
+    /// <summary>First turn in the chain of work.</summary>
+    public string? RootTurnId { get; init; }
+
+    /// <summary>Level of detail in the returned items.</summary>
+    public string? ItemsView { get; init; }
+
+    /// <summary>Time the runtime started the turn.</summary>
+    public DateTimeOffset? StartedAt { get; init; }
+
+    /// <summary>Time the runtime finished the turn.</summary>
+    public DateTimeOffset? CompletedAt { get; init; }
+
+    /// <summary>Runtime duration in milliseconds.</summary>
+    public long? DurationMs { get; init; }
+
     /// <summary>The turn identifier.</summary>
     public string Id { get; init; } = "";
 
@@ -665,6 +722,24 @@ public sealed record CodexTurnRecord
 /// <summary>Summary view of a Codex thread.</summary>
 public record CodexThreadSummary
 {
+    /// <summary>Saved model identifier.</summary>
+    public string? Model { get; init; }
+
+    /// <summary>Saved reasoning effort.</summary>
+    public CodexReasoningEffort? ReasoningEffort { get; init; }
+
+    /// <summary>Section containing the thread.</summary>
+    public string? SectionId { get; init; }
+
+    /// <summary>Parent thread identifier.</summary>
+    public string? ParentThreadId { get; init; }
+
+    /// <summary>Client that created the thread.</summary>
+    public string? Originator { get; init; }
+
+    /// <summary>Most recent activity timestamp.</summary>
+    public DateTimeOffset? RecencyAt { get; init; }
+
     /// <summary>The thread identifier.</summary>
     public string Id { get; init; } = "";
 
@@ -727,6 +802,9 @@ public record CodexThreadSummary
 /// <summary>Thread summary that also includes the recorded turns.</summary>
 public sealed record CodexThreadSnapshot : CodexThreadSummary
 {
+    /// <summary>Read position from a thread read.</summary>
+    public CodexThreadReadState? ReadState { get; init; }
+
     /// <summary>The turns that make up the thread.</summary>
     public IReadOnlyList<CodexTurnRecord> Turns { get; init; } = [];
 }
@@ -734,6 +812,9 @@ public sealed record CodexThreadSnapshot : CodexThreadSummary
 /// <summary>Result of listing threads.</summary>
 public sealed record CodexThreadListResult
 {
+    /// <summary>Optional read positions by thread identifier.</summary>
+    public IReadOnlyDictionary<string, CodexThreadReadState>? ReadStates { get; init; }
+
     /// <summary>The threads returned by the query.</summary>
     public IReadOnlyList<CodexThreadSummary> Threads { get; init; } = [];
 
@@ -747,6 +828,15 @@ public sealed record CodexThreadListResult
 /// <summary>Model metadata returned by Codex.</summary>
 public sealed record CodexModel
 {
+    /// <summary>Default tier for the model.</summary>
+    public string? DefaultServiceTier { get; init; }
+
+    /// <summary>Reported access program availability.</summary>
+    public string? DaybreakAvailability { get; init; }
+
+    /// <summary>Model specialization, if any.</summary>
+    public string? ModelSpecialty { get; init; }
+
     /// <summary>Optional availability note for the model.</summary>
     public CodexModelAvailabilityNux? AvailabilityNux { get; init; }
 
@@ -832,6 +922,27 @@ public sealed record CodexRuntimeMetadata
 /// <summary>Capability flags exposed by the Codex runtime.</summary>
 public sealed record CodexRuntimeCapabilities
 {
+    /// <summary>Whether the backend supports confirmed permanent deletion.</summary>
+    public bool SupportsDeleteThread { get; init; }
+
+    /// <summary>Whether the backend supports saved turn pagination.</summary>
+    public bool SupportsListThreadTurns { get; init; }
+
+    /// <summary>Whether the backend supports revision-checked read state.</summary>
+    public bool SupportsUpdateThreadReadState { get; init; }
+
+    /// <summary>Whether the backend supports model changes during a turn.</summary>
+    public bool SupportsTurnModelSwitching { get; init; }
+
+    /// <summary>Whether the backend supports standalone context injection.</summary>
+    public bool SupportsThreadContext { get; init; }
+
+    /// <summary>Whether the backend supports thread-scoped function tools.</summary>
+    public bool SupportsFunctionTools { get; init; }
+
+    /// <summary>Whether the backend supports MCP server discovery.</summary>
+    public bool SupportsMcpServerStatus { get; init; }
+
     /// <summary>The backend selection strategy in use.</summary>
     public CodexBackendSelection BackendSelection { get; init; }
 
@@ -895,3 +1006,6 @@ public sealed record CodexRuntimeCapabilities
     /// <summary>Notification methods that are not supported for opt-out.</summary>
     public IReadOnlyList<string> OptOutNotificationMethods { get; init; } = [];
 }
+
+/// <summary>Confirmed Amazon Bedrock login.</summary>
+public sealed record CodexBedrockLoginResult() : CodexLoginResult("amazonBedrock");

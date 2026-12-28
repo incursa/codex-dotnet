@@ -123,17 +123,122 @@ values replace earlier values for the same setting.
 - Long-lived agent sessions: use [`AppServer`](../src/Incursa.OpenAI.Codex/Enums.cs) plus [`CodexThread`](../src/Incursa.OpenAI.Codex/CodexClient.cs).`ReadAsync`, `SetNameAsync`, `CompactAsync`, [`CodexTurn`](../src/Incursa.OpenAI.Codex/CodexClient.cs).`SteerAsync`, and [`CodexTurn`](../src/Incursa.OpenAI.Codex/CodexClient.cs).`InterruptAsync`
 - Hosted apps: register the client through [`Incursa.OpenAI.Codex.Extensions`](../src/Incursa.OpenAI.Codex.Extensions/README.md)
 
+## Saved conversations
+
+Use AppServer to browse saved threads. `IncludedThreadIds`, `ExcludedThreadIds`,
+`CurrentAccountOnly`, `Originators` and `SearchTerm` narrow a page. Omitting
+`SectionId` leaves the filter unset. Setting it to `null` selects unsectioned
+threads. Reuse the same filters with the next page token.
+
+```csharp
+var page = await client.ListThreadsAsync(new CodexThreadListOptions { CurrentAccountOnly = true });
+if (page.Threads.FirstOrDefault() is { } saved)
+{
+    client.ThreadTags.Set(saved.Id, "review");
+    await client.SetThreadNameAsync(saved.Id, "Review notes");
+    var history = await client.ListThreadTurnsAsync(saved.Id);
+    Console.WriteLine(history.Turns.Count);
+}
+```
+
+Tags are case-sensitive and local to this client. Use `ThreadTags.Find("review", page)`
+to filter one page or `ThreadTags.Find("review")` to search local identifiers. `UpdateThreadReadStateAsync` takes the expected revision so
+a stale read cannot overwrite a later update. Archive threads for reversible
+removal. Only pass `confirm: true` to `DeleteThreadAsync` after confirming permanent
+deletion of the conversation and its descendants.
+
+## Context and turn control
+
+`QueueContextAsync` prepends trusted user text to the next turn on that handle.
+Keep untrusted content out of this queue. Use `AddContextAsync` on an idle
+AppServer thread for standalone tool output without starting inference.
+`BaseInstructions` and `DeveloperInstructions` configure the thread.
+AppServer preserves the order of structured inputs, including when steering.
+
+```csharp
+await thread.QueueContextAsync("Focus on the public API.");
+var turn = await thread.StartTurnAsync("Review these changes.");
+await foreach (string delta in turn.StreamTextAsync())
+{
+    Console.Write(delta);
+}
+var result = await turn.RunAsync();
+Console.WriteLine(result.Diff);
+```
+
+While the turn is running, `SetModelAsync(model)` requests a model change for
+later steps and returns false when the target is unavailable. Use
+`UpdateSettingsAsync` to change the active turn's effort, reasoning summary,
+reviewer or tier. Send a `CodexSteerRequest` to include a message ID, metadata
+and context. Both start and steer accept `AdditionalContext` by source.
+Entries default to untrusted. Reserve `Application = true` for host instructions.
+An empty context map clears the previous selection. `SteerAsync` and
+`InterruptAsync` control the same turn. An omitted `ServiceTier` leaves the
+persistent setting alone. Explicit `null` clears it. Use `ServiceTierForTurn`
+for one turn. `StreamTextAsync` and `RunAsync` throw `CodexTurnFailedException`
+on failure. Inspect `Error` for the provider classification. Use `RunToResultAsync`
+for detailed terminal and delivery state. Partial answers and commentary are
+excluded from final answer selection. `GetDisplayText` projects item text and
+supports a redaction callback. Treat raw events as sensitive.
+
+## Structured results and cost
+
+```csharp
+var answer = await thread.RunStructuredAsync<Review>("Summarize the main issue.");
+Console.WriteLine(answer.Output.Summary);
+
+public sealed record Review(string Summary, bool NeedsAttention);
+```
+
+The default serializer uses web naming and requires constructor arguments.
+Supply `serializerOptions` for a different mapping. A custom `OutputSchema`
+is sent to the runtime. Local parsing uses System.Text.Json. A `repair` callback
+can return replacement JSON once, without starting another turn. `Run` retains
+the original text on both success and `CodexOutputParseException`.
+For estimates, supply your own per-million rates to `CodexModelRates` and
+call `EstimateCost` with observed usage and an optional prior cumulative snapshot.
+For multiple models use `CodexCostEstimate.Calculate` with a `CodexCostInterval`
+for the parent and each child. Use an empty baseline only for a new thread.
+Mark child intervals `Disjoint` only when the usage excludes other supplied work.
+Inspect `Warnings` for unpriced intervals, overlaps and delayed account snapshots.
+
+## Host functions and discovery
+
+```csharp
+var lookup = new CodexFunctionTool("build_label", "Read the build label",
+    new System.Text.Json.Nodes.JsonObject { ["type"] = "object" },
+    (call, token) => ValueTask.FromResult("preview")) { ReadOnly = true };
+var toolsThread = await client.StartThreadAsync(new CodexThreadOptions { Tools = [lookup] });
+var servers = await client.ListMcpServerStatusAsync();
+```
+
+Functions run with host permissions. Validate arguments, restrict side effects
+and observe cancellation. Register callbacks again when resuming a saved thread.
+Set `Namespace` to group functions and `DeferLoading` to allow deferred discovery.
+Calls are serialized unless `AllowConcurrentReadOnlyTools` and the functions'
+`ReadOnly` flags allow sharing. `RunIsolatedAsync` requires the built-in local
+launcher, ungrouped functions and explicit instructions. It checks for a fresh
+ephemeral thread before running. Isolation limits runtime tools and history.
+It provides no operating-system sandbox for callbacks.
+
+Discovery may start MCP servers. The status page projects tool names and
+standard capabilities and omits endpoints and diagnostic text.
+`UserInputHandler` handles questions with a timeout. `McpElicitationHandler`
+handles form or HTTPS prompts separately from approvals. Verify the requesting
+server and destination before accepting. `SubAgents` defines named roles using
+private local configuration files cleaned up on disposal. Use
+`StreamSubAgentEventsAsync` for child activity observed on the parent turn.
+
+`ProcessLauncher` accepts a trusted implementation of `ICodexProcessLauncher`.
+The launcher receives arguments and environment, including any credentials.
+An explicit `Environment` replaces the inherited environment. With an explicit
+`ApiKey`, AppServer initialization verifies ephemeral storage before submitting
+the key for login. Bedrock supports API key or access key login with a region.
+
 ## Upstream parity scope
 
-The public .NET surface covers the upstream Python and TypeScript high-level
-client, thread, and turn flows, including external-message input, nested config
-overrides, max/ultra/persistent reasoning effort, per-turn service tiers,
-turnTrigger attribution, section filtering, cyber-access selection, and thread
-history controls. The review at
-upstream commit [`86a54b051c08f34f373c507ae16a91915ab08700`](https://github.com/openai/codex/commit/86a54b051c08f34f373c507ae16a91915ab08700)
-still distinguishes high-level parity from exhaustive generated-schema parity.
-The complete implemented/residual matrix is in
-[`quality/upstream-parity-gaps.md`](../quality/upstream-parity-gaps.md).
+The [parity policy](../quality/upstream-parity-gaps.md) describes the maintained
+high-level boundary. Generated protocol schemas can contain additional fields.
 
 ## Major API Surfaces
 

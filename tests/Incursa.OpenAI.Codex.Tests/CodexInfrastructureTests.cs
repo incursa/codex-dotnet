@@ -337,7 +337,7 @@ public sealed class CodexInfrastructureTests
                 CodexPathOverride = relativePath,
             };
 
-            Assert.Equal(relativePath, CodexExecutableResolver.Resolve(options));
+            Assert.Equal(Path.GetFullPath(relativePath), CodexExecutableResolver.Resolve(options));
             Assert.True(CodexExecutableResolver.IsAvailable(options));
         }
         finally

@@ -59,7 +59,8 @@ public sealed class CodexRetryPolicyTests
     {
         CodexJsonRpcException exception = CodexRetryPolicy.MapJsonRpcError(new JsonObject());
 
-        Assert.IsType<CodexServerBusyException>(exception);
+        Assert.IsType<CodexRpcException>(exception);
+        Assert.False(CodexRetryPolicy.IsRetryable(exception));
         Assert.Equal(-32000, exception.Code);
         Assert.Equal("Unknown JSON-RPC error", exception.Message);
         Assert.Null(exception.ErrorData);
@@ -202,7 +203,7 @@ public sealed class CodexRetryPolicyTests
 
         Assert.Equal(17, result);
         Assert.Equal(3, attempts);
-        Assert.Equal([TimeSpan.FromMilliseconds(125), TimeSpan.FromMilliseconds(187.5)], delays);
+        Assert.Equal([TimeSpan.FromMilliseconds(125), TimeSpan.FromMilliseconds(150)], delays);
     }
 
     [Fact]

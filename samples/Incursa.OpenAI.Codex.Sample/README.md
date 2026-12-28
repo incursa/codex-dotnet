@@ -4,7 +4,7 @@ This console sample walks through the main SDK flows and assumes the machine run
 
 - `quickstart`
 - `streaming`
-- `structured-output`
+- `structured-output` derives a schema from a C# record and prints the typed answer and confidence.
 - `image-input`
 - `error-handling`
 - `turn-controls`

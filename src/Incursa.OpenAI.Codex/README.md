@@ -83,6 +83,28 @@ public enum for source compatibility, but current app-server v2 rejects it.
 The exec backend can pass `on-failure` through its CLI configuration when the
 installed Codex runtime accepts that value.
 
+## Working with turns and tools
+
+Use `thread.RunStructuredAsync<T>(prompt)` for a typed JSON object. The SDK
+derives the schema from the .NET type or accepts `CodexTurnOptions.OutputSchema`.
+Read `Output` for the parsed value and `Run` for the original result. An optional
+`repair` callback gets one local attempt. `CodexOutputParseException` preserves
+the original response. Failed turns surface through `CodexTurnFailedException`,
+including when enumerating `turn.StreamTextAsync()`.
+
+On AppServer, use `SetThreadNameAsync`, `ListThreadTurnsAsync`, and
+`UpdateThreadReadStateAsync` for saved conversations. `ThreadTags` lives on
+one client. Permanent deletion requires `DeleteThreadAsync(id, confirm: true)`.
+Use `turn.SetModelAsync(model)` to request a model for later steps of the active turn.
+`UpdateSettingsAsync` also accepts reasoning, reviewer and tier changes.
+`SteerAsync` accepts a `CodexSteerRequest` for additional context and message metadata.
+
+Register trusted `CodexFunctionTool` implementations through `CodexThreadOptions.Tools`.
+Callbacks run with the host application's permissions. Validate arguments and honor
+cancellation. Use `ListMcpServerStatusAsync` for discovery and `McpElicitationHandler`
+or `UserInputHandler` to handle prompts. Explicit AppServer API keys require the
+runtime to confirm ephemeral credential storage before login.
+
 ## Major API Surfaces
 
 - [`CodexClient`](https://github.com/incursa/codex-dotnet/blob/main/src/Incursa.OpenAI.Codex/CodexClient.cs): the root entry point for runtime startup, thread management, model discovery, client-wide raw event observation, account login/read/logout, account rate-limit reads, and `IsCodexAvailableAsync()` for an executable preflight

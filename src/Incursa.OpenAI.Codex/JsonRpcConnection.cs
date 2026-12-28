@@ -12,7 +12,10 @@ internal sealed class JsonRpcConnection : IAsyncDisposable
 {
     private readonly ICodexProcess _process;
     private readonly Func<string, JsonObject?, JsonObject?> _approvalHandler;
+    private readonly bool _preserveApprovalOrder;
     private readonly Func<string, string, JsonObject?, CancellationToken, ValueTask<JsonObject?>>? _asyncApprovalHandler;
+    private readonly ConcurrentDictionary<string, Action<JsonNode?>> _bindings = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, (JsonObject? Request, CancellationTokenSource Source)> _callbacks = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, TaskCompletionSource> _activeApprovalRequests = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _writeGate = new(1, 1);
     private readonly ConcurrentDictionary<string, TaskCompletionSource<JsonNode?>> _pendingRequests = new(StringComparer.Ordinal);
@@ -27,17 +30,19 @@ internal sealed class JsonRpcConnection : IAsyncDisposable
     private readonly CancellationTokenSource _shutdown = new();
     private Task? _stdoutTask;
     private Task? _stderrTask;
+    private volatile Exception? _readerFailure;
     private bool _disposed;
     private bool _started;
 
     public JsonRpcConnection(
         ICodexProcess process,
         Func<string, JsonObject?, JsonObject?> approvalHandler,
-        Func<string, string, JsonObject?, CancellationToken, ValueTask<JsonObject?>>? asyncApprovalHandler = null)
+        Func<string, string, JsonObject?, CancellationToken, ValueTask<JsonObject?>>? asyncApprovalHandler = null, bool preserveApprovalOrder = false)
     {
         _process = process ?? throw new ArgumentNullException(nameof(process));
         _approvalHandler = approvalHandler ?? throw new ArgumentNullException(nameof(approvalHandler));
         _asyncApprovalHandler = asyncApprovalHandler;
+        _preserveApprovalOrder = preserveApprovalOrder;
     }
 
     public Task InitializeStderrDrainAsync(CancellationToken cancellationToken)
@@ -48,7 +53,7 @@ internal sealed class JsonRpcConnection : IAsyncDisposable
         return Task.CompletedTask;
     }
 
-    public async Task<JsonNode?> RequestAsync(string method, JsonObject? parameters, CancellationToken cancellationToken)
+    public async Task<JsonNode?> RequestAsync(string method, JsonObject? parameters, CancellationToken cancellationToken, Action<JsonNode?>? bind = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ThrowIfDisposed();
@@ -61,11 +66,22 @@ internal sealed class JsonRpcConnection : IAsyncDisposable
             throw new InvalidOperationException($"A pending request already exists for id '{id}'.");
         }
 
+        if (bind is not null)
+        {
+            _bindings[id] = bind;
+        }
+
         using CancellationTokenRegistration cancellationRegistration = cancellationToken.Register(() =>
             CancelPendingRequest(id, completion, cancellationToken));
 
         try
         {
+            // Check after registering so EOF cannot fall between the check and registration.
+            if (_readerFailure is { } failure)
+            {
+                throw failure;
+            }
+
             await _writeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
@@ -85,6 +101,7 @@ internal sealed class JsonRpcConnection : IAsyncDisposable
         }
         finally
         {
+            _bindings.TryRemove(id, out _);
             _pendingRequests.TryRemove(id, out _);
         }
     }
@@ -142,6 +159,14 @@ internal sealed class JsonRpcConnection : IAsyncDisposable
 
         try
         {
+            try
+            {
+                _process.StandardInput.Close();
+            }
+            catch (IOException)
+            {
+                // The process already closed its pipe.
+            }
             await _process.DisposeAsync().ConfigureAwait(false);
         }
         finally
@@ -198,7 +223,7 @@ internal sealed class JsonRpcConnection : IAsyncDisposable
                 JsonObject message = ParseMessage(line);
                 if (TryGetServerRequest(message, out string requestId, out string method, out JsonObject? parameters))
                 {
-                    if (_asyncApprovalHandler is null)
+                    if (_asyncApprovalHandler is null || (_preserveApprovalOrder && method is not ("item/tool/call" or "item/tool/requestUserInput" or "mcpServer/elicitation/request")))
                     {
                         // Preserve the ordering contract of the source-compatible synchronous
                         // handler. Only the new asynchronous contract is detached from stdout.
@@ -219,12 +244,26 @@ internal sealed class JsonRpcConnection : IAsyncDisposable
 
                 if (IsNotification(message))
                 {
+                    if (message["params"] is JsonObject payload)
+                    {
+                        if (message["method"]?.ToString() == "serverRequest/resolved" && payload["requestId"] is { } id
+                            && _callbacks.TryGetValue(id.ToJsonString(), out var resolved))
+                        {
+                            CancelCallback(resolved.Source);
+                        }
+                        if (message["method"]?.ToString() is "turn/completed" or "turn/failed"
+                            && payload["threadId"] is { } thread && payload["turn"] is JsonObject turn && turn["id"] is { } turnId)
+                        {
+                            CancelCallbacks(thread.ToString(), turnId.ToString());
+                        }
+                    }
                     _notificationChannel.Writer.TryWrite(message);
                 }
             }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
+            _readerFailure = exception;
             FailPendingRequests(exception);
             _notificationChannel.Writer.TryComplete(exception);
             return;
@@ -316,6 +355,29 @@ internal sealed class JsonRpcConnection : IAsyncDisposable
         await Task.WhenAny(allApprovals, Task.Delay(TimeSpan.FromSeconds(1))).ConfigureAwait(false);
     }
 
+    internal void CancelCallbacks(string threadId, string turnId)
+    {
+        foreach (var callback in _callbacks.Values)
+        {
+            if (callback.Request?["threadId"]?.ToString() == threadId && callback.Request?["turnId"]?.ToString() == turnId)
+            {
+                CancelCallback(callback.Source);
+            }
+        }
+    }
+
+    private static void CancelCallback(CancellationTokenSource source)
+    {
+        try
+        {
+            _ = source.CancelAsync();
+        }
+        catch (ObjectDisposedException)
+        {
+            // The response completed concurrently.
+        }
+    }
+
     private void StartAsyncApprovalRequest(string requestId, string method, JsonObject? parameters)
     {
         TaskCompletionSource completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -324,17 +386,26 @@ internal sealed class JsonRpcConnection : IAsyncDisposable
             return;
         }
 
-        _ = Task.Run(async () =>
+        _callbacks[requestId] = (parameters, CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token));
+        _ = DispatchAsync();
+
+        async Task DispatchAsync()
         {
             try
             {
+                // Reserve function calls in arrival order before moving execution off the reader.
+                if (method != "item/tool/call")
+                {
+                    await Task.Yield();
+                }
+
                 await HandleServerRequestAsync(requestId, method, parameters).ConfigureAwait(false);
             }
             finally
             {
                 completion.TrySetResult();
             }
-        });
+        }
     }
 
     private async Task WriteMessageAsync(JsonObject message, CancellationToken cancellationToken)
@@ -363,14 +434,14 @@ internal sealed class JsonRpcConnection : IAsyncDisposable
 
     private async Task HandleServerRequestAsync(string requestId, string method, JsonObject? parameters)
     {
-        CancellationToken shutdownToken = _shutdown.Token;
+        CancellationToken shutdownToken = _callbacks.TryGetValue(requestId, out var callback) ? callback.Source.Token : _shutdown.Token;
         try
         {
             JsonObject? response;
             try
             {
                 response = _asyncApprovalHandler is not null
-                    ? await _asyncApprovalHandler(requestId, method, parameters, shutdownToken).ConfigureAwait(false)
+                    ? await _asyncApprovalHandler(JsonNode.Parse(requestId)!.ToString(), method, parameters, shutdownToken).ConfigureAwait(false)
                     : _approvalHandler(method, parameters);
             }
             catch (OperationCanceledException) when (shutdownToken.IsCancellationRequested)
@@ -399,7 +470,7 @@ internal sealed class JsonRpcConnection : IAsyncDisposable
             {
                 await WriteMessageAsync(new JsonObject
                 {
-                    ["id"] = requestId,
+                    ["id"] = JsonNode.Parse(requestId),
                     ["result"] = response ?? new JsonObject(),
                 }, shutdownToken).ConfigureAwait(false);
             }
@@ -417,6 +488,11 @@ internal sealed class JsonRpcConnection : IAsyncDisposable
         }
         finally
         {
+            if (_callbacks.TryRemove(requestId, out var finished))
+            {
+                finished.Source.Dispose();
+            }
+
             _activeApprovalRequests.TryRemove(requestId, out _);
         }
     }
@@ -437,7 +513,7 @@ internal sealed class JsonRpcConnection : IAsyncDisposable
             return false;
         }
 
-        requestId = idNode.GetValue<string>();
+        requestId = idNode.ToJsonString();
         method = methodValue.GetValue<string>() ?? string.Empty;
         parameters = message.TryGetPropertyValue("params", out JsonNode? paramsNode) && paramsNode is JsonObject paramsObject
             ? paramsObject
@@ -465,12 +541,26 @@ internal sealed class JsonRpcConnection : IAsyncDisposable
 
         if (message.TryGetPropertyValue("error", out JsonNode? errorNode) && errorNode is not null)
         {
-            completion.TrySetException(CodexRetryPolicy.MapJsonRpcError(errorNode.AsObject()));
+            completion.TrySetException(errorNode is JsonObject error
+                ? CodexRetryPolicy.MapJsonRpcError(error)
+                : new CodexInvalidRequestException("Malformed JSON-RPC error response."));
             return true;
         }
 
         JsonNode? result = message.TryGetPropertyValue("result", out JsonNode? resultNode) ? resultNode : null;
-        completion.TrySetResult(result);
+        try
+        {
+            if (_bindings.TryRemove(responseId, out Action<JsonNode?>? bind))
+            {
+                bind(result);
+            }
+
+            completion.TrySetResult(result);
+        }
+        catch (Exception exception)
+        {
+            completion.TrySetException(exception);
+        }
         return true;
     }
 

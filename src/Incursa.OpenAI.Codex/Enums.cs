@@ -78,6 +78,18 @@ public enum CodexCollabAgentTool
 
     /// <summary>Closes a collaborative agent.</summary>
     CloseAgent,
+
+    /// <summary>Sends a message.</summary>
+    SendMessage,
+
+    /// <summary>Starts a follow-up task.</summary>
+    FollowupTask,
+
+    /// <summary>Interrupts a collaborator.</summary>
+    InterruptAgent,
+
+    /// <summary>Lists collaborators.</summary>
+    ListAgents,
 }
 
 /// <summary>Identifies the source of a command execution.</summary>
@@ -107,6 +119,9 @@ public enum CodexCollabAgentToolCallStatus
 
     /// <summary>The tool call failed.</summary>
     Failed,
+
+    /// <summary>The tool call was interrupted.</summary>
+    Interrupted,
 }
 
 /// <summary>Tracks a command-execution request.</summary>
@@ -169,6 +184,9 @@ public enum CodexMessagePhase
 
     /// <summary>The message is the final answer.</summary>
     FinalAnswer,
+
+    /// <summary>An intermediate answer that does not finish the turn.</summary>
+    PartialAnswer,
 }
 
 /// <summary>Controls whether network access is allowed.</summary>
@@ -411,6 +429,12 @@ public enum CodexThreadGoalStatus
 
     /// <summary>The goal has been completed.</summary>
     Complete,
+
+    /// <summary>The goal is blocked.</summary>
+    Blocked,
+
+    /// <summary>Usage limits prevent continuation.</summary>
+    UsageLimited,
 }
 
 /// <summary>Selects the sort key for thread lists.</summary>
@@ -421,6 +445,12 @@ public enum CodexThreadSortKey
 
     /// <summary>Sorts by last update time.</summary>
     UpdatedAt,
+
+    /// <summary>Sorts by recency.</summary>
+    RecencyAt,
+
+    /// <summary>Sorts by position in the section.</summary>
+    SectionPosition,
 }
 
 /// <summary>Identifies the origin of a thread or thread item.</summary>
@@ -507,6 +537,9 @@ public enum CodexWebSearchMode
 
     /// <summary>Uses live web search results.</summary>
     Live,
+
+    /// <summary>Searches the index.</summary>
+    Indexed,
 }
 
 /// <summary>Selects the reported account plan type.</summary>
@@ -547,6 +580,36 @@ public enum CodexPlanType
 
     /// <summary>The education plan.</summary>
     Edu,
+
+    /// <summary>The runtime promax value.</summary>
+    Promax,
+
+    /// <summary>The runtime self_serve_business_prolite value.</summary>
+    SelfServeBusinessProlite,
+
+    /// <summary>The runtime ent26 value.</summary>
+    Ent26,
+
+    /// <summary>The runtime hc_consumption value.</summary>
+    HcConsumption,
+
+    /// <summary>The runtime law value.</summary>
+    Law,
+
+    /// <summary>The runtime finserv value.</summary>
+    Finserv,
+
+    /// <summary>The runtime edu_plus value.</summary>
+    EduPlus,
+
+    /// <summary>The runtime edu_pro value.</summary>
+    EduPro,
+
+    /// <summary>The runtime sci value.</summary>
+    Sci,
+
+    /// <summary>The runtime sci_plus value.</summary>
+    SciPlus,
 }
 
 /// <summary>Identifies the current account auth mode.</summary>
@@ -566,6 +629,24 @@ public enum CodexAuthMode
 
     /// <summary>Uses agent identity auth.</summary>
     AgentIdentity,
+
+    /// <summary>The runtime amazonBedrock value.</summary>
+    AmazonBedrock,
+
+    /// <summary>The runtime gcp value.</summary>
+    Gcp,
+
+    /// <summary>The runtime headers value.</summary>
+    Headers,
+
+    /// <summary>The runtime personalAccessToken value.</summary>
+    PersonalAccessToken,
+
+    /// <summary>The runtime bedrockApiKey value.</summary>
+    BedrockApiKey,
+
+    /// <summary>The runtime bedrockAccessKeys value.</summary>
+    BedrockAccessKeys,
 }
 
 /// <summary>Tracks the result of canceling an account-login attempt.</summary>

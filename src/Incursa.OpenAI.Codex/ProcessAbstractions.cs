@@ -7,33 +7,45 @@ namespace Incursa.OpenAI.Codex;
 
 // Traceability: REQ-CODEX-SDK-TRANSPORT-0233, REQ-CODEX-SDK-TRANSPORT-0236, REQ-CODEX-SDK-HELPERS-0314.
 
-internal sealed record CodexProcessStartInfo(
+/// <summary>Effective local launch settings. The environment may contain credentials.</summary>
+public sealed record CodexProcessStartInfo(
     string FileName,
     IReadOnlyList<string> Arguments,
     string? WorkingDirectory,
     IReadOnlyDictionary<string, string> Environment);
 
-internal interface ICodexProcessLauncher
+/// <summary>Starts a dedicated local process with redirected UTF-8 streams.</summary>
+public interface ICodexProcessLauncher
 {
+    /// <summary>Starts an owned process.</summary>
     Task<ICodexProcess> StartAsync(CodexProcessStartInfo startInfo, CancellationToken cancellationToken);
 }
 
-internal interface ICodexProcess : IAsyncDisposable
+/// <summary>One owned runtime process. Disposal must release all pipes and stop the process.</summary>
+public interface ICodexProcess : IAsyncDisposable
 {
+    /// <summary>Runtime output.</summary>
     TextReader StandardOutput { get; }
 
+    /// <summary>Runtime diagnostics.</summary>
     TextReader StandardError { get; }
 
+    /// <summary>Runtime input.</summary>
     TextWriter StandardInput { get; }
 
+    /// <summary>Local process identifier.</summary>
     int? ProcessId { get; }
 
+    /// <summary>Whether the process has exited.</summary>
     bool HasExited { get; }
 
+    /// <summary>Exit code after termination.</summary>
     int ExitCode { get; }
 
+    /// <summary>Waits for process termination.</summary>
     Task WaitForExitAsync(CancellationToken cancellationToken);
 
+    /// <summary>Terminates the process.</summary>
     void Kill();
 }
 
@@ -68,6 +80,7 @@ internal sealed class ProcessCodexProcessLauncher : ICodexProcessLauncher
             processStartInfo.WorkingDirectory = startInfo.WorkingDirectory;
         }
 
+        processStartInfo.Environment.Clear();
         foreach (KeyValuePair<string, string> pair in startInfo.Environment)
         {
             processStartInfo.Environment[pair.Key] = pair.Value;
@@ -141,13 +154,21 @@ internal sealed class ProcessCodexProcess : ICodexProcess
         }
     }
 
-    public ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         try
         {
             if (!_process.HasExited)
             {
-                _process.Kill(entireProcessTree: true);
+                using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(1));
+                try
+                {
+                    await _process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    Kill();
+                }
             }
         }
         catch
@@ -158,8 +179,6 @@ internal sealed class ProcessCodexProcess : ICodexProcess
         {
             _process.Dispose();
         }
-
-        return ValueTask.CompletedTask;
     }
 }
 
@@ -183,7 +202,10 @@ internal static class CodexExecutableResolver
     {
         if (!string.IsNullOrWhiteSpace(options.CodexPathOverride))
         {
-            return options.CodexPathOverride!;
+            string path = options.CodexPathOverride!;
+            return !Path.IsPathRooted(path) && path.IndexOfAny([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar]) >= 0
+                ? Path.GetFullPath(path)
+                : path;
         }
 
         string? fromPath = FindOnPath();

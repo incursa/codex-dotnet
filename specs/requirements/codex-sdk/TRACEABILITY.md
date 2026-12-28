@@ -34,6 +34,16 @@ The release-readiness source and surface coverage is captured in `specs/verifica
 | REQ-CODEX-SDK-HELPERS-0319 | `src/Incursa.OpenAI.Codex/CoreTypes.cs`, `src/Incursa.OpenAI.Codex/Options.cs`, `src/Incursa.OpenAI.Codex/CodexClient.cs`, `src/Incursa.OpenAI.Codex/CodexProtocol.cs`, `src/Incursa.OpenAI.Codex/ExecTransport.cs`, `src/Incursa.OpenAI.Codex/AppServerTransport.cs`, `src/Incursa.OpenAI.Codex/JsonRpcConnection.cs` | `tests/Incursa.OpenAI.Codex.Tests/CodexHelperTypeTests.cs`, `tests/Incursa.OpenAI.Codex.Tests/CodexRuntimeBehaviorTests.cs`, `tests/Incursa.OpenAI.Codex.Tests/CodexServiceCollectionExtensionsTests.cs` | Config, usage, and turn-result helper records. |
 | REQ-CODEX-SDK-TRANSPORT-0233, REQ-CODEX-SDK-LIFECYCLE-0294, REQ-CODEX-SDK-LIFECYCLE-0295, REQ-CODEX-SDK-HELPERS-0318 | `src/Incursa.OpenAI.Codex/CodexClient.cs`, `src/Incursa.OpenAI.Codex/CodexProtocol.cs`, `src/Incursa.OpenAI.Codex/RuntimeState.cs`, `src/Incursa.OpenAI.Codex/ExecTransport.cs` | `tests/Incursa.OpenAI.Codex.Tests/CodexLiveIntegrationTests.cs` | Opt-in live smoke coverage against the real `codex` executable for file interrogation, streamed events, and turn completion. |
 
+## Stateful high-level behavior
+
+| Requirement | Contract | Implementation | Evidence |
+| --- | --- | --- | --- |
+| REQ-CODEX-SDK-0020 | Explicit key login checks ephemeral storage. Provider-specific sign-in preserves the selected region. | `AccountLogin.cs`, `AppServerTransport.cs` | `CodexUpstreamBehaviorTests.Account_ValidatesEphemeralStorageBeforeSubmittingAnExplicitKey`, `Account_PreservesProviderAndUsageFields` |
+| REQ-CODEX-SDK-0032 | Saved threads support paging, rename and revision-checked read state. Permanent deletion requires confirmation and clears local labels after success. | `ThreadManagement.cs`, `CodexClient.cs` | `CodexUpstreamBehaviorTests.SavedThreads_ConfirmDeletionAndPreserveTagsOnFailure`, `History_UsesFullItemsAndRevisionGuard` |
+| REQ-CODEX-SDK-0036, REQ-CODEX-SDK-0037 | Streamed and buffered results agree on retry replacement, partial answers, structured failures and the last diff. Typed repair runs at most once locally. | `TurnResults.cs`, `TurnExecutionTypes.cs`, `RuntimeState.cs` | `CodexUpstreamBehaviorTests.Retry_ReplacesStaleAnswerAndKeepsLatestUsageAndDiff`, `StructuredOutput_RepairsLocallyOnceWithoutChangingTheTranscript` |
+| REQ-CODEX-SDK-API-0205, REQ-CODEX-SDK-API-0214 | Function registrations are scoped by thread. Calls require matching names and namespaces. Unknown calls fail closed. Parent activity and tool status remain observable. | `CodexTools.cs`, `SubAgentConfiguration.cs`, `CodexProtocol.cs` | `CodexUpstreamBehaviorTests.Tools_ScopeCallbacksAndRejectUnknownFunctionsWithoutLeakingErrors`, `ChildUpdates_CollapseDuplicateActivity` |
+| REQ-CODEX-SDK-DI-0267 | Explicit launcher and prompt handlers take precedence over services registered with the container. | `CodexServiceCollectionExtensions.cs` | `CodexUpstreamBehaviorTests.DependencyInjection_UsesRegisteredHandlersAndLauncher` |
+
 ## Earlier requirement coverage
 
 The grouped rows below tie the earlier foundational requirements and the retry additions to the same implementation and test files that already carry the late-0300 coverage.

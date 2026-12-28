@@ -176,6 +176,12 @@ public sealed record CodexTurnEvent
 /// </summary>
 public sealed record CodexTurnResult
 {
+    /// <summary>Latest aggregate diff received for this turn.</summary>
+    public string? Diff { get; init; }
+
+    /// <summary>Structured runtime failure, when reported.</summary>
+    public CodexTurnError? Error { get; init; }
+
     /// <summary>Gets or sets the project or workspace identifier, when available.</summary>
     public string? ProjectId { get; init; }
 
@@ -259,6 +265,9 @@ internal sealed class CodexTurnOutcomeBuilder
     private CodexTurnTerminalState _terminalState;
     private CodexTurnStatus? _turnStatus;
     private string? _terminalEventType;
+    private readonly CodexAnswerTracker _answers = new();
+    private string? _diff;
+    private CodexTurnError? _error;
     private string? _errorMessage;
     private CodexUsage? _usage;
     private DateTimeOffset? _completedUtc;
@@ -297,6 +306,7 @@ internal sealed class CodexTurnOutcomeBuilder
 
     public IReadOnlyList<CodexTurnEvent> Process(CodexThreadEvent evt)
     {
+        _answers.Observe(evt);
         RawEventCount++;
         DateTimeOffset timestamp = _clock();
         List<CodexTurnEvent> events = [];
@@ -354,7 +364,11 @@ internal sealed class CodexTurnOutcomeBuilder
             case CodexThreadErrorEvent threadError:
                 BindThreadId(threadError.ThreadId);
                 BindTurnId(threadError.TurnId);
-                _errorMessage = threadError.Error.Message;
+                if (!threadError.WillRetry)
+                {
+                    _errorMessage = threadError.Error.Message;
+                    _error = threadError.Error;
+                }
                 AddEvent(events, evt.Type, CodexTurnEventKind.Error, CodexTurnEventImportance.Critical, "Thread error", threadError.Error.Message, timestamp, Metadata("willRetry", threadError.WillRetry.ToString()), isUserVisibleByDefault: true);
                 break;
 
@@ -423,6 +437,7 @@ internal sealed class CodexTurnOutcomeBuilder
                 break;
 
             case CodexTurnDiffUpdatedEvent diffUpdated:
+                _diff = diffUpdated.Diff;
                 BindThreadId(diffUpdated.ThreadId);
                 BindTurnId(diffUpdated.TurnId);
                 AddEvent(events, evt.Type, CodexTurnEventKind.Activity, CodexTurnEventImportance.Normal, "Turn diff updated", diffUpdated.Diff, timestamp, Metadata("diffLength", diffUpdated.Diff.Length.ToString()), isUserVisibleByDefault: false);
@@ -613,6 +628,8 @@ internal sealed class CodexTurnOutcomeBuilder
             FinalResponseSource = _finalResponseSource,
             FinalResponseComplete = !string.IsNullOrWhiteSpace(_finalResponseText) && TerminalEventSeen,
             ErrorMessage = _errorMessage,
+            Error = _error,
+            Diff = _diff,
             StartedUtc = StartedUtc,
             CompletedUtc = _completedUtc,
             RawEventCount = RawEventCount,
@@ -629,6 +646,7 @@ internal sealed class CodexTurnOutcomeBuilder
     private void ApplyTerminalTurn(string rawEventType, CodexTurnRecord turn, DateTimeOffset timestamp, List<CodexTurnEvent> events)
     {
         ApplyTurnRecord(turn);
+        _error = turn.Error ?? _error;
         TerminalEventSeen = true;
         _terminalEventType = rawEventType;
         _terminalState = MapTerminalState(turn.Status);
@@ -636,8 +654,7 @@ internal sealed class CodexTurnOutcomeBuilder
 
         if (turn.Items.Count > 0)
         {
-            _items.Clear();
-            _items.AddRange(turn.Items);
+            CodexAnswerTracker.MergeTerminalItems(_items, turn);
             AddArtifactSummaries(turn.Items);
         }
 
@@ -647,7 +664,7 @@ internal sealed class CodexTurnOutcomeBuilder
             AddEvent(events, rawEventType, CodexTurnEventKind.Error, CodexTurnEventImportance.Critical, "Turn failed", turn.Error.Message, timestamp, isUserVisibleByDefault: true);
         }
 
-        string? finalResponse = CodexResultHelpers.SelectFinalResponse(_items);
+        string? finalResponse = _answers.Resolve(_items);
         if (!string.IsNullOrWhiteSpace(finalResponse))
         {
             SetFinalResponse(finalResponse, CodexFinalResponseSource.TerminalEvent, finalResponseComplete: true, events, timestamp);
@@ -759,14 +776,14 @@ internal sealed class CodexTurnOutcomeBuilder
             return;
         }
 
-        string? finalResponse = CodexResultHelpers.SelectFinalResponse(_items);
+        string? finalResponse = _answers.Resolve(_items);
         if (!string.IsNullOrWhiteSpace(finalResponse))
         {
             SetFinalResponse(finalResponse, CodexFinalResponseSource.CompletedItem, finalResponseComplete, events, timestamp);
             return;
         }
 
-        if (_assistantDeltas.Length > 0)
+        if (_assistantDeltas.Length > 0 && !_items.OfType<CodexAgentMessageItem>().Any())
         {
             SetFinalResponse(_assistantDeltas.ToString(), CodexFinalResponseSource.AssistantDelta, finalResponseComplete, events, timestamp);
         }

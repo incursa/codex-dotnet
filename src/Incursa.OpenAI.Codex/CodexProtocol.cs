@@ -81,8 +81,36 @@ internal static class CodexProtocol
             return payload;
         }
 
-        if (options.Archived.HasValue) payload["archived"] = options.Archived.Value;
-        if (!string.IsNullOrWhiteSpace(options.Cursor)) payload["cursor"] = options.Cursor;
+        if (options.CurrentAccountOnly.HasValue)
+        {
+            payload["currentAccountOnly"] = options.CurrentAccountOnly.Value;
+        }
+
+        if (options.IncludedThreadIds is not null)
+        {
+            payload["includedThreadIds"] = new JsonArray(options.IncludedThreadIds.Select(id => JsonValue.Create(id)).ToArray());
+        }
+
+        if (options.ExcludedThreadIds is not null)
+        {
+            payload["excludedThreadIds"] = new JsonArray(options.ExcludedThreadIds.Select(id => JsonValue.Create(id)).ToArray());
+        }
+
+        if (options.Originators is not null)
+        {
+            payload["originators"] = new JsonArray(options.Originators.Select(id => JsonValue.Create(id)).ToArray());
+        }
+
+        if (options.Archived.HasValue)
+        {
+            payload["archived"] = options.Archived.Value;
+        }
+
+        if (!string.IsNullOrWhiteSpace(options.Cursor))
+        {
+            payload["cursor"] = options.Cursor;
+        }
+
         if (options.WorkingDirectories is { Count: > 0 })
         {
             payload["cwd"] = new JsonArray(options.WorkingDirectories.Select(value => JsonValue.Create(value)).ToArray());
@@ -92,14 +120,52 @@ internal static class CodexProtocol
             payload["cwd"] = options.WorkingDirectory;
         }
 
-        if (options.Limit.HasValue) payload["limit"] = options.Limit.Value;
-        if (options.ModelProviders is { Count: > 0 }) payload["modelProviders"] = new JsonArray(options.ModelProviders.Select(value => JsonValue.Create(value)).ToArray());
-        if (!string.IsNullOrWhiteSpace(options.SearchTerm)) payload["searchTerm"] = options.SearchTerm;
-        if (options.SortKey is not null) payload["sortKey"] = options.SortKey.Value == CodexThreadSortKey.CreatedAt ? "created_at" : "updated_at";
-        if (options.SortDirection is not null) payload["sortDirection"] = MapThreadSortDirection(options.SortDirection.Value);
-        if (options.SourceKinds is { Count: > 0 }) payload["sourceKinds"] = new JsonArray(options.SourceKinds.Select(value => JsonValue.Create(MapThreadSourceKind(value))).ToArray());
-        if (options.UseStateDbOnly.HasValue) payload["useStateDbOnly"] = options.UseStateDbOnly.Value;
-        if (!string.IsNullOrWhiteSpace(options.SectionId)) payload["sectionId"] = options.SectionId;
+        if (options.Limit.HasValue)
+        {
+            payload["limit"] = options.Limit.Value;
+        }
+
+        if (options.ModelProviders is not null)
+        {
+            payload["modelProviders"] = new JsonArray(options.ModelProviders.Select(value => JsonValue.Create(value)).ToArray());
+        }
+
+        if (!string.IsNullOrWhiteSpace(options.SearchTerm))
+        {
+            payload["searchTerm"] = options.SearchTerm;
+        }
+
+        if (options.SortKey is not null)
+        {
+            payload["sortKey"] = options.SortKey.Value switch
+        {
+            CodexThreadSortKey.CreatedAt => "created_at",
+            CodexThreadSortKey.RecencyAt => "recency_at",
+            CodexThreadSortKey.SectionPosition => "section_position",
+            _ => "updated_at",
+        };
+        }
+
+        if (options.SortDirection is not null)
+        {
+            payload["sortDirection"] = MapThreadSortDirection(options.SortDirection.Value);
+        }
+
+        if (options.SourceKinds is { Count: > 0 })
+        {
+            payload["sourceKinds"] = new JsonArray(options.SourceKinds.Select(value => JsonValue.Create(MapThreadSourceKind(value))).ToArray());
+        }
+
+        if (options.UseStateDbOnly.HasValue)
+        {
+            payload["useStateDbOnly"] = options.UseStateDbOnly.Value;
+        }
+
+        if (options.HasSectionId)
+        {
+            payload["sectionId"] = options.SectionId;
+        }
+
         return payload;
     }
 
@@ -190,7 +256,25 @@ internal static class CodexProtocol
         };
 
     public static JsonObject BuildModelListParams(CodexModelListOptions? options)
-        => new() { ["includeHidden"] = options?.IncludeHidden ?? false };
+    {
+        JsonObject payload = new() { ["includeHidden"] = options?.IncludeHidden ?? false };
+        if (options?.ModelProvider is not null)
+        {
+            payload["modelProvider"] = options.ModelProvider;
+        }
+
+        if (options?.Cursor is not null)
+        {
+            payload["cursor"] = options.Cursor;
+        }
+
+        if (options?.Limit is not null)
+        {
+            payload["limit"] = options.Limit.Value;
+        }
+
+        return payload;
+    }
 
     public static JsonObject BuildApiKeyLoginParams(string apiKey)
         => new()
@@ -274,6 +358,16 @@ internal static class CodexProtocol
                 ["namespace"] = string.IsNullOrWhiteSpace(externalMessage.Namespace) ? null : externalMessage.Namespace,
                 ["output"] = externalMessage.StructuredContent?.DeepClone() ?? JsonValue.Create(externalMessage.Content),
             };
+            if (externalMessage.Retain)
+            {
+                payload["toolOutput"]!["retain"] = true;
+            }
+
+            if (externalMessage.Kind is not null)
+            {
+                payload["toolOutput"]!["kind"] = externalMessage.Kind;
+            }
+
             payload["input"] = BuildInputPayload(input.Where(item => item is not CodexExternalMessageInput).ToArray());
         }
         else
@@ -283,13 +377,85 @@ internal static class CodexProtocol
         return payload;
     }
 
-    public static JsonObject BuildTurnSteerParams(string threadId, string turnId, IReadOnlyList<CodexInputItem> input)
-        => new()
+    public static JsonObject BuildTurnSteerParams(
+        string threadId, string turnId, IReadOnlyList<CodexInputItem> input, CodexSteerRequest? request = null)
+    {
+        JsonObject payload = new()
         {
             ["threadId"] = threadId,
             ["expectedTurnId"] = turnId,
             ["input"] = BuildInputPayload(input),
         };
+        if (request is not null)
+        {
+            AddSubmissionMetadata(payload, request.ClientUserMessageId, request.ClientMetadata, request.ClientMetadataPatch, request.AdditionalContext);
+        }
+
+        return payload;
+    }
+
+    private static void AddSubmissionMetadata(JsonObject payload, string? messageId,
+        IReadOnlyDictionary<string, string>? metadata, IReadOnlyDictionary<string, string>? patch,
+        IReadOnlyDictionary<string, CodexAdditionalContext>? context)
+    {
+        if (metadata is not null)
+        {
+            payload["responsesapiClientMetadata"] = System.Text.Json.JsonSerializer.SerializeToNode(metadata);
+        }
+
+        if (patch is not null)
+        {
+            payload["responsesapiClientMetadataPatch"] = System.Text.Json.JsonSerializer.SerializeToNode(patch);
+        }
+
+        if (messageId is not null)
+        {
+            payload["clientUserMessageId"] = messageId;
+        }
+
+        if (context is null)
+        {
+            return;
+        }
+
+        JsonObject sources = new();
+        foreach ((string key, CodexAdditionalContext entry) in context)
+        {
+            if (key == "deferred_world_state_keys" || (entry.Application && entry.Name is not null))
+            {
+                throw new ArgumentException("Reserved context source or named application context.", nameof(context));
+            }
+
+            JsonObject item = new() { ["value"] = entry.Value, ["kind"] = entry.Application ? "application" : "untrusted" };
+            if (entry.Name is not null)
+            {
+                item["name"] = entry.Name;
+            }
+
+            sources[key] = item;
+        }
+
+        payload["additionalContext"] = sources;
+    }
+
+    internal static JsonObject BuildTurnSettingsParams(string threadId, string turnId, CodexTurnSettings settings)
+    {
+        JsonObject result = BuildTurnOptionsPayload(new CodexTurnOptions
+        {
+            ApprovalsReviewer = settings.ApprovalsReviewer,
+            Model = settings.Model,
+            Effort = settings.Effort,
+            Summary = settings.Summary,
+        });
+        if (settings.HasServiceTier)
+        {
+            result["serviceTier"] = settings.ServiceTier is { } tier ? MapServiceTier(tier) : null;
+        }
+
+        result["threadId"] = threadId;
+        result["turnId"] = turnId;
+        return result;
+    }
 
     public static JsonObject BuildTurnInterruptParams(string threadId, string turnId)
         => new()
@@ -298,6 +464,49 @@ internal static class CodexProtocol
             ["turnId"] = turnId,
         };
 
+    internal static IReadOnlyList<CodexInputItem> NormalizePrompt(IReadOnlyList<CodexInputItem> input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        CodexInputItem[] items = input.ToArray();
+        int first = Array.FindIndex(items, item => item is CodexTextInput);
+        if (first >= 0 && items[first] is CodexTextInput text && text.Text.StartsWith('\uFEFF'))
+        {
+            items[first] = text with { Text = text.Text[1..] };
+        }
+
+        if (items.All(item => item is CodexTextInput part && string.IsNullOrWhiteSpace(part.Text)))
+        {
+            throw new ArgumentException("A prompt cannot be blank.", nameof(input));
+        }
+
+        return items;
+    }
+
+    private static JsonObject BuildImage(string type, string location, string? fileId, string? detail)
+    {
+        if (fileId is not null && (string.IsNullOrWhiteSpace(fileId) || !string.IsNullOrEmpty(location)))
+        {
+            throw new ArgumentException("Supply a single image reference.", nameof(fileId));
+        }
+
+        JsonObject result = new() { ["type"] = type };
+        if (fileId is not null)
+        {
+            result["fileId"] = fileId;
+        }
+        else
+        {
+            result[type == "image" ? "url" : "path"] = location;
+        }
+
+        if (detail is not null)
+        {
+            result["detail"] = detail;
+        }
+
+        return result;
+    }
+
     public static JsonArray BuildInputPayload(IReadOnlyList<CodexInputItem> input)
     {
         JsonArray payload = new();
@@ -305,9 +514,9 @@ internal static class CodexProtocol
         {
             payload.Add(item switch
             {
-                CodexTextInput text => new JsonObject { ["type"] = "text", ["text"] = text.Text },
-                CodexImageInput image => new JsonObject { ["type"] = "image", ["url"] = image.Url },
-                CodexLocalImageInput localImage => new JsonObject { ["type"] = "localImage", ["path"] = localImage.Path },
+                CodexTextInput text => new JsonObject { ["type"] = "text", ["text"] = text.Text, ["text_elements"] = new JsonArray() },
+                CodexImageInput image => BuildImage("image", image.Url, image.FileId, image.Detail),
+                CodexLocalImageInput localImage => BuildImage("localImage", localImage.Path, null, localImage.Detail),
                 CodexSkillInput skill => new JsonObject { ["type"] = "skill", ["name"] = skill.Name, ["path"] = skill.Path },
                 CodexMentionInput mention => new JsonObject { ["type"] = "mention", ["name"] = mention.Name, ["path"] = mention.Path },
                 CodexExternalMessageInput => throw new NotSupportedException("External messages are serialized as turn/start.toolOutput."),
@@ -348,11 +557,28 @@ internal static class CodexProtocol
 
         return normalizedType switch
         {
+            "modelProvider.authRecoveryStarted" or "modelProvider.authRecoveryCompleted" => new CodexAuthRecoveryEvent(
+                GetString(payload, "threadId") ?? string.Empty, GetString(payload, "turnId") ?? string.Empty,
+                GetString(payload, "provider") ?? string.Empty, GetString(payload, "message") ?? string.Empty,
+                normalizedType == "modelProvider.authRecoveryCompleted"),
+            "model.safetyBuffering.updated" => new CodexModelSafetyBufferingUpdatedEvent(
+                GetString(payload, "threadId") ?? string.Empty, GetString(payload, "turnId") ?? string.Empty,
+                GetString(payload, "model") ?? string.Empty, GetBool(payload, "showBufferingUi") ?? false,
+                GetString(payload, "fasterModel"), GetStringList(payload, "useCases") ?? [], GetStringList(payload, "reasons") ?? []),
+            "model.list.changed" => new CodexModelListChangedEvent(GetString(payload, "modelProvider") ?? string.Empty),
+            "thread.deleted" => new CodexThreadDeletedEvent(GetString(payload, "threadId") ?? string.Empty),
+            "thread.section.changed" => new CodexThreadSectionChangedEvent(GetString(payload, "threadId") ?? string.Empty, GetString(payload, "sectionId")),
+            "thread.readState.changed" => new CodexThreadReadStateChangedEvent(GetString(payload, "threadId") ?? string.Empty, ParseReadState(payload["readState"]!.AsObject())),
             "thread.started" => new CodexThreadStartedEvent { Thread = ParseThreadSummary(GetObject(payload, "thread") ?? payload) },
             "turn.started" => new CodexTurnStartedEvent
             {
                 ThreadId = GetString(payload, "threadId") ?? string.Empty,
                 Turn = ParseTurnRecord(GetObject(payload, "turn") ?? payload),
+            },
+            "turn.completed" when GetString(GetObject(payload, "turn") ?? payload, "status") == "failed" => new CodexTurnFailedEvent
+            {
+                ThreadId = GetString(payload, "threadId") ?? string.Empty,
+                Turn = ParseTerminalTurnRecord(payload, CodexTurnStatus.Failed),
             },
             "turn.completed" => new CodexTurnCompletedEvent
             {
@@ -380,6 +606,7 @@ internal static class CodexProtocol
             },
             "item.completed" => new CodexItemCompletedEvent
             {
+                ContentTokenCount = GetLongAny(payload, "contentTokenCount"),
                 ThreadId = GetString(payload, "threadId") ?? string.Empty,
                 TurnId = GetString(payload, "turnId") ?? string.Empty,
                 Item = ParseThreadItem(GetObject(payload, "item") ?? payload),
@@ -426,7 +653,7 @@ internal static class CodexProtocol
                 ThreadId = GetString(payload, "threadId") ?? string.Empty,
                 TurnId = GetString(payload, "turnId") ?? string.Empty,
                 ItemId = GetString(payload, "itemId") ?? string.Empty,
-                ProcessId = GetString(payload, "processId") ?? string.Empty,
+                ProcessId = GetString(payload, "processId") ?? GetString(payload, "process_id") ?? string.Empty,
                 Stdin = GetString(payload, "stdin") ?? string.Empty,
             },
             "item.fileChange.outputDelta" => new CodexFileChangeOutputDeltaEvent
@@ -577,12 +804,12 @@ internal static class CodexProtocol
             {
                 CapReached = GetBool(payload, "capReached") ?? false,
                 DeltaBase64 = GetString(payload, "deltaBase64") ?? string.Empty,
-                ProcessId = GetString(payload, "processId") ?? string.Empty,
+                ProcessId = GetString(payload, "processId") ?? GetString(payload, "process_id") ?? string.Empty,
                 Stream = ParseProcessOutputStream(GetString(payload, "stream")),
             },
             "process.exited" => new CodexProcessExitedEvent
             {
-                ExitCode = GetInt(payload, "exitCode") ?? 0,
+                ExitCode = GetInt(payload, "exitCode") ?? GetInt(payload, "exit_code") ?? 0,
                 ProcessHandle = GetString(payload, "processHandle") ?? string.Empty,
                 Stderr = GetString(payload, "stderr") ?? string.Empty,
                 StderrCapReached = GetBool(payload, "stderrCapReached") ?? false,
@@ -613,6 +840,7 @@ internal static class CodexProtocol
             },
             "account.updated" => new CodexAccountUpdatedEvent
             {
+                Reason = GetString(payload, "reason"),
                 AuthMode = ParseAuthMode(GetString(payload, "authMode")),
                 PlanType = ParsePlanType(GetString(payload, "planType")),
             },
@@ -658,6 +886,9 @@ internal static class CodexProtocol
             },
             "mcpServer.startupStatus.updated" => new CodexMcpServerStartupStatusUpdatedEvent
             {
+                ThreadId = GetString(payload, "threadId"),
+                EnvironmentId = GetString(payload, "environmentId"),
+                DurationMs = GetLongAny(payload, "durationMs"),
                 Error = GetString(payload, "error"),
                 Name = GetString(payload, "name") ?? string.Empty,
                 Status = ParseMcpServerStartupState(GetString(payload, "status")),
@@ -753,6 +984,12 @@ internal static class CodexProtocol
         {
             Id = GetString(payload, "id") ?? string.Empty,
             Name = GetString(payload, "name"),
+            Model = GetString(payload, "model"),
+            ReasoningEffort = GetString(payload, "reasoningEffort") is { } effort ? ParseReasoningEffort(effort) : null,
+            SectionId = GetString(GetObject(payload, "section"), "id"),
+            ParentThreadId = GetString(payload, "parentThreadId"),
+            Originator = GetString(payload, "originator"),
+            RecencyAt = ParseNullableDateTimeOffset(payload, "recencyAt"),
             Preview = GetString(payload, "preview") ?? string.Empty,
             Status = ParseThreadStatus(GetObject(payload, "status")),
             ModelProvider = GetString(payload, "modelProvider") ?? string.Empty,
@@ -786,6 +1023,12 @@ internal static class CodexProtocol
         {
             Id = summary.Id,
             Name = summary.Name,
+            Model = summary.Model,
+            ReasoningEffort = summary.ReasoningEffort,
+            SectionId = summary.SectionId,
+            ParentThreadId = summary.ParentThreadId,
+            Originator = summary.Originator,
+            RecencyAt = summary.RecencyAt,
             Preview = summary.Preview,
             Status = summary.Status,
             ModelProvider = summary.ModelProvider,
@@ -810,6 +1053,10 @@ internal static class CodexProtocol
     public static CodexThreadHandleState ParseThreadHandleState(JsonObject payload, CodexThreadOptions? defaults)
         => new(ParseThreadSnapshot(GetObject(payload, "thread") ?? payload), defaults);
 
+    internal static CodexThreadReadState ParseReadState(JsonObject state)
+        => new(GetString(state, "revision") ?? string.Empty, GetString(GetObject(state, "firstUnread"), "type"),
+            GetString(GetObject(state, "firstUnread"), "turnId"));
+
     public static CodexThreadListResult ParseThreadListResult(JsonNode? node)
     {
         if (node is not JsonObject payload)
@@ -822,6 +1069,8 @@ internal static class CodexProtocol
 
         return new CodexThreadListResult
         {
+            ReadStates = GetObject(payload, "readStates")?.ToDictionary(pair => pair.Key,
+                pair => ParseReadState(pair.Value!.AsObject()), StringComparer.Ordinal),
             BackwardsCursor = GetString(payload, "backwardsCursor"),
             Threads = threads,
             NextCursor = GetString(payload, "nextCursor"),
@@ -855,6 +1104,7 @@ internal static class CodexProtocol
         string type = GetString(payload, "type") ?? "unknown";
         return type switch
         {
+            "amazonBedrock" => new CodexBedrockLoginResult(),
             "apiKey" => new CodexApiKeyLoginResult(),
             "chatgpt" => new CodexChatGptLoginResult
             {
@@ -892,6 +1142,7 @@ internal static class CodexProtocol
 
         return new CodexAccountReadResult
         {
+            UserId = GetString(payload, "userId"),
             Account = ParseAccount(GetObject(payload, "account")),
             RequiresOpenAIAuth = GetBool(payload, "requiresOpenaiAuth") ?? false,
         };
@@ -952,6 +1203,8 @@ internal static class CodexProtocol
 
         return new CodexAccountRateLimitsResult
         {
+            AccountId = GetString(payload, "accountId"),
+            OrdinaryUsageAllowed = GetBool(payload, "ordinaryUsageAllowed"),
             RateLimits = rateLimits,
             RateLimitsByLimitId = byLimitId,
         };
@@ -981,10 +1234,16 @@ internal static class CodexProtocol
         return new CodexTurnRecord
         {
             Id = GetString(payload, "id") ?? string.Empty,
+            ClientTurnId = GetString(payload, "clientTurnId"),
+            RootTurnId = GetString(payload, "rootTurnId"),
+            ItemsView = GetString(payload, "itemsView"),
+            StartedAt = ParseNullableDateTimeOffset(payload, "startedAt"),
+            CompletedAt = ParseNullableDateTimeOffset(payload, "completedAt"),
+            DurationMs = GetLongAny(payload, "durationMs"),
             Source = GetString(payload, "source"),
             Status = ParseTurnStatus(GetString(payload, "status")),
             Items = items,
-            Error = ParseTurnError(GetObject(payload, "error")),
+            Error = GetObject(payload, "error") is { } error ? ParseTurnError(error) : null,
             Usage = ParseUsage(GetObject(payload, "usage")),
         };
     }
@@ -1008,8 +1267,8 @@ internal static class CodexProtocol
         return new CodexTurnError
         {
             Message = GetString(payload, "message") ?? string.Empty,
-            AdditionalDetails = GetString(payload, "additionalDetails"),
-            CodexErrorInfo = GetNode(payload, "codexErrorInfo"),
+            AdditionalDetails = GetString(payload, "additionalDetails") ?? GetString(payload, "additional_details"),
+            CodexErrorInfo = GetNodeAny(payload, "codexErrorInfo", "codex_error_info")?.DeepClone(),
         };
     }
 
@@ -1076,8 +1335,15 @@ internal static class CodexProtocol
         string type = NormalizeItemType(GetString(payload, "type"));
         string id = GetString(payload, "id") ?? string.Empty;
 
-        return type switch
+        CodexThreadItem item = type switch
         {
+            "toolCall" => new CodexToolCallItem(GetString(payload, "tool") ?? string.Empty) { Id = id },
+            "functionCallOutput" => new CodexFunctionCallOutputItem(GetString(payload, "name") ?? string.Empty,
+                GetString(payload, "namespace"), GetString(payload, "kind"), GetBool(payload, "isSteer") ?? false,
+                payload["output"]?.DeepClone()) { Id = id },
+            "subAgentActivity" => new CodexSubAgentActivityItem(GetString(payload, "kind") ?? string.Empty,
+                GetString(payload, "agentThreadId") ?? GetString(payload, "agent_thread_id"), GetString(payload, "agentPath"),
+                GetString(payload, "model"), GetString(payload, "reasoningEffort") is { } effort ? ParseReasoningEffort(effort) : null) { Id = id },
             "userMessage" => new CodexUserMessageItem
             {
                 Id = id,
@@ -1104,18 +1370,18 @@ internal static class CodexProtocol
             {
                 Id = id,
                 Content = GetStringList(payload, "content"),
-                Summary = GetStringList(payload, "summary"),
+                Summary = GetStringList(payload, "summary") ?? (GetString(payload, "text") is { } text ? [text] : null),
             },
             "commandExecution" => new CodexCommandExecutionItem
             {
-                AggregatedOutput = GetString(payload, "aggregatedOutput") ?? string.Empty,
+                AggregatedOutput = GetString(payload, "aggregatedOutput") ?? GetString(payload, "aggregated_output") ?? string.Empty,
                 Command = GetString(payload, "command") ?? string.Empty,
                 CommandActions = ParseCommandActions(GetNode(payload, "commandActions")),
                 Cwd = GetString(payload, "cwd") ?? string.Empty,
-                DurationMs = GetInt(payload, "durationMs"),
-                ExitCode = GetInt(payload, "exitCode"),
+                DurationMs = GetInt(payload, "durationMs") ?? GetInt(payload, "duration_ms"),
+                ExitCode = GetInt(payload, "exitCode") ?? GetInt(payload, "exit_code"),
                 Id = id,
-                ProcessId = GetString(payload, "processId"),
+                ProcessId = GetString(payload, "processId") ?? GetString(payload, "process_id"),
                 Source = ParseCommandExecutionSource(GetString(payload, "source")),
                 Status = ParseCommandExecutionStatus(GetString(payload, "status")),
             },
@@ -1128,11 +1394,14 @@ internal static class CodexProtocol
             "mcpToolCall" => new CodexMcpToolCallItem
             {
                 Arguments = GetNode(payload, "arguments")?.DeepClone(),
-                DurationMs = GetInt(payload, "durationMs"),
-                Error = ParseMcpToolCallError(GetObject(payload, "error")),
+                DurationMs = GetInt(payload, "durationMs") ?? GetInt(payload, "duration_ms"),
+                Error = GetObject(payload, "error") is { } toolError ? ParseMcpToolCallError(toolError) : null,
                 Id = id,
+                EnvironmentId = GetString(payload, "environmentId"),
+                PluginId = GetString(payload, "pluginId"),
+                ReadOnlyHint = GetBool(payload, "readOnlyHint"),
                 McpAppResourceUri = GetString(payload, "mcpAppResourceUri"),
-                Result = ParseMcpToolCallResult(GetObject(payload, "result")),
+                Result = GetObject(payload, "result") is { } result ? ParseMcpToolCallResult(result) : null,
                 Server = GetString(payload, "server") ?? string.Empty,
                 Status = ParseMcpToolCallStatus(GetString(payload, "status")),
                 Tool = GetString(payload, "tool") ?? string.Empty,
@@ -1141,7 +1410,7 @@ internal static class CodexProtocol
             {
                 Arguments = GetNode(payload, "arguments")?.DeepClone(),
                 ContentItems = ParseDynamicToolCallOutputContentItems(GetNode(payload, "contentItems")),
-                DurationMs = GetInt(payload, "durationMs"),
+                DurationMs = GetInt(payload, "durationMs") ?? GetInt(payload, "duration_ms"),
                 Id = id,
                 Namespace = GetString(payload, "namespace"),
                 Status = ParseDynamicToolCallStatus(GetString(payload, "status")),
@@ -1150,19 +1419,21 @@ internal static class CodexProtocol
             },
             "collabAgentToolCall" => new CodexCollabAgentToolCallItem
             {
-                AgentsStates = ParseCollabAgentStates(GetObject(payload, "agentsStates")),
+                AgentsStates = ParseCollabAgentStates(GetObject(payload, "agentsStates") ?? GetObject(payload, "agents_states")),
                 Id = id,
                 Model = GetString(payload, "model"),
                 Prompt = GetString(payload, "prompt"),
                 ReasoningEffort = ParseReasoningEffort(GetString(payload, "reasoningEffort")),
-                ReceiverThreadIds = GetStringList(payload, "receiverThreadIds") ?? [],
-                SenderThreadId = GetString(payload, "senderThreadId") ?? string.Empty,
+                ReceiverThreadIds = GetStringList(payload, "receiverThreadIds") ?? GetStringList(payload, "receiver_thread_ids") ?? [],
+                SenderThreadId = GetString(payload, "senderThreadId") ?? GetString(payload, "sender_thread_id") ?? string.Empty,
                 Status = ParseCollabAgentToolCallStatus(GetString(payload, "status")),
                 Tool = ParseCollabAgentTool(GetString(payload, "tool")),
             },
             "webSearch" => new CodexWebSearchItem
             {
                 Id = id,
+                CallId = GetString(payload, "callId") ?? GetString(payload, "call_id"),
+                Results = payload["results"]?.DeepClone() as JsonArray,
                 Action = ParseWebSearchAction(GetObject(payload, "action")),
                 Query = GetString(payload, "query") ?? string.Empty,
             },
@@ -1175,6 +1446,11 @@ internal static class CodexProtocol
             {
                 Id = id,
                 Result = GetString(payload, "result") ?? string.Empty,
+                GenerationId = GetString(payload, "generationId"),
+                FileId = GetString(payload, "fileId"),
+                InputImages = payload["inputImages"]?.DeepClone() as JsonArray,
+                ImageMetadata = payload["imageMetadata"]?.DeepClone() as JsonObject,
+                SavedPathUri = GetString(payload, "savedPathUri"),
                 RevisedPrompt = GetString(payload, "revisedPrompt"),
                 SavedPath = GetString(payload, "savedPath"),
                 Status = GetString(payload, "status") ?? string.Empty,
@@ -1198,9 +1474,15 @@ internal static class CodexProtocol
             "error" => new CodexErrorItem
             {
                 Id = id,
+                Severity = GetString(payload, "severity"),
                 Message = GetString(payload, "message") ?? string.Empty,
             },
             _ => new CodexUnknownThreadItem(type) { Id = id, RawPayload = payload },
+        };
+        return item with
+        {
+            StartedAtMs = GetLongAny(payload, "startedAtMs"),
+            CompletedAtMs = GetLongAny(payload, "completedAtMs"),
         };
     }
 
@@ -1208,6 +1490,9 @@ internal static class CodexProtocol
     {
         return new CodexModel
         {
+            DefaultServiceTier = GetString(payload, "defaultServiceTier"),
+            DaybreakAvailability = GetString(GetObject(payload, "availableAccessPrograms"), "daybreakAvailability"),
+            ModelSpecialty = GetString(payload, "modelSpecialty"),
             AvailabilityNux = ParseModelAvailabilityNux(GetObject(payload, "availabilityNux")),
             Id = GetString(payload, "id") ?? string.Empty,
             Model = GetString(payload, "model") ?? string.Empty,
@@ -1229,6 +1514,9 @@ internal static class CodexProtocol
     private static CodexRateLimitSnapshot ParseRateLimitSnapshot(JsonObject payload, string? fallbackLimitId)
         => new()
         {
+            NormalModelSlug = GetString(payload, "normalModelSlug"),
+            SpendControlReached = GetBool(payload, "spendControlReached"),
+            IndividualLimit = payload["individualLimit"]?.DeepClone() as JsonObject,
             Credits = ParseCreditsSnapshot(GetObjectAny(payload, "credits")),
             LimitId = GetStringAny(payload, "limitId", "limit_id") ?? fallbackLimitId,
             LimitName = GetStringAny(payload, "limitName", "limit_name"),
@@ -1295,18 +1583,65 @@ internal static class CodexProtocol
             payload["config"] = config;
         }
 
-        if (!string.IsNullOrWhiteSpace(options.BaseInstructions)) payload["baseInstructions"] = options.BaseInstructions;
-        if (!string.IsNullOrWhiteSpace(options.DeveloperInstructions)) payload["developerInstructions"] = options.DeveloperInstructions;
-        if (options.Ephemeral.HasValue) payload["ephemeral"] = options.Ephemeral.Value;
-        if (!string.IsNullOrWhiteSpace(options.Model)) payload["model"] = options.Model;
-        if (!string.IsNullOrWhiteSpace(options.ModelProvider)) payload["modelProvider"] = options.ModelProvider;
-        if (includePersonality && options.Personality is not null) payload["personality"] = MapPersonality(options.Personality.Value);
-        if (options.Sandbox is not null) payload["sandbox"] = BuildThreadSandboxMode(options.Sandbox);
-        if (options.ServiceTier is not null) payload["serviceTier"] = MapServiceTier(options.ServiceTier.Value);
-        if (!string.IsNullOrWhiteSpace(options.WorkingDirectory)) payload["cwd"] = options.WorkingDirectory;
-        if (includeServiceName && !string.IsNullOrWhiteSpace(options.ServiceName)) payload["serviceName"] = options.ServiceName;
-        if (includeSessionStartSource && options.SessionStartSource is not null) payload["sessionStartSource"] = MapThreadStartSource(options.SessionStartSource.Value);
-        if (includeThreadSource && options.ThreadSource is not null) payload["threadSource"] = MapThreadSource(options.ThreadSource.Value);
+        if (!string.IsNullOrWhiteSpace(options.BaseInstructions))
+        {
+            payload["baseInstructions"] = options.BaseInstructions;
+        }
+
+        if (!string.IsNullOrWhiteSpace(options.DeveloperInstructions))
+        {
+            payload["developerInstructions"] = options.DeveloperInstructions;
+        }
+
+        if (options.Ephemeral.HasValue)
+        {
+            payload["ephemeral"] = options.Ephemeral.Value;
+        }
+
+        if (!string.IsNullOrWhiteSpace(options.Model))
+        {
+            payload["model"] = options.Model;
+        }
+
+        if (!string.IsNullOrWhiteSpace(options.ModelProvider))
+        {
+            payload["modelProvider"] = options.ModelProvider;
+        }
+
+        if (includePersonality && options.Personality is not null)
+        {
+            payload["personality"] = MapPersonality(options.Personality.Value);
+        }
+
+        if (options.Sandbox is not null)
+        {
+            payload["sandbox"] = BuildThreadSandboxMode(options.Sandbox);
+        }
+
+        if (options.HasServiceTier)
+        {
+            payload["serviceTier"] = options.ServiceTier is { } tier ? MapServiceTier(tier) : null;
+        }
+
+        if (!string.IsNullOrWhiteSpace(options.WorkingDirectory))
+        {
+            payload["cwd"] = options.WorkingDirectory;
+        }
+
+        if (includeServiceName && !string.IsNullOrWhiteSpace(options.ServiceName))
+        {
+            payload["serviceName"] = options.ServiceName;
+        }
+
+        if (includeSessionStartSource && options.SessionStartSource is not null)
+        {
+            payload["sessionStartSource"] = MapThreadStartSource(options.SessionStartSource.Value);
+        }
+
+        if (includeThreadSource && options.ThreadSource is not null)
+        {
+            payload["threadSource"] = MapThreadSource(options.ThreadSource.Value);
+        }
 
         if (includeHistorySelection && options.IncludeTurns.HasValue)
         {
@@ -1399,17 +1734,78 @@ internal static class CodexProtocol
             return payload;
         }
 
-        if (options.ApprovalPolicy is not null) payload["approvalPolicy"] = BuildApprovalPolicyPayload(options.ApprovalPolicy);
-        if (options.ApprovalsReviewer is not null) payload["approvalsReviewer"] = MapApprovalsReviewer(options.ApprovalsReviewer.Value);
-        if (options.Effort is not null) payload["effort"] = MapReasoningEffort(options.Effort.Value);
-        if (!string.IsNullOrWhiteSpace(options.Model)) payload["model"] = options.Model;
-        if (options.OutputSchema is not null) payload["outputSchema"] = options.OutputSchema.DeepClone();
-        if (options.Personality is not null) payload["personality"] = MapPersonality(options.Personality.Value);
-        if (options.SandboxPolicy is not null) payload["sandboxPolicy"] = BuildSandboxPolicyPayload(options.SandboxPolicy);
-        if (options.ServiceTier is not null) payload["serviceTier"] = MapServiceTier(options.ServiceTier.Value);
-        if (options.ServiceTierForTurn is not null) payload["serviceTierForTurn"] = MapServiceTierForTurn(options.ServiceTierForTurn.Value);
-        if (options.Summary is not null) payload["summary"] = MapReasoningSummary(options.Summary.Value);
-        if (!string.IsNullOrWhiteSpace(options.WorkingDirectory)) payload["cwd"] = options.WorkingDirectory;
+        if (options.ApprovalPolicy is not null)
+        {
+            payload["approvalPolicy"] = BuildApprovalPolicyPayload(options.ApprovalPolicy);
+        }
+
+        if (options.ApprovalsReviewer is not null)
+        {
+            payload["approvalsReviewer"] = MapApprovalsReviewer(options.ApprovalsReviewer.Value);
+        }
+
+        if (options.Effort is not null)
+        {
+            payload["effort"] = MapReasoningEffort(options.Effort.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(options.Model))
+        {
+            payload["model"] = options.Model;
+        }
+
+        AddSubmissionMetadata(payload, options.ClientUserMessageId, options.ClientMetadata, options.ClientMetadataPatch, options.AdditionalContext);
+
+        if (options.ParentTurnId is not null)
+        {
+            payload["parentTurnId"] = options.ParentTurnId;
+        }
+
+        if (options.RootTurnId is not null)
+        {
+            payload["rootTurnId"] = options.RootTurnId;
+        }
+
+        if (options.DisabledPluginIds is not null)
+        {
+            payload["disabledPluginIds"] = new JsonArray(options.DisabledPluginIds.Select(id => JsonValue.Create(id)).ToArray());
+        }
+
+        if (options.OutputSchema is not null)
+        {
+            payload["outputSchema"] = options.OutputSchema.DeepClone();
+        }
+
+        if (options.Personality is not null)
+        {
+            payload["personality"] = MapPersonality(options.Personality.Value);
+        }
+
+        if (options.SandboxPolicy is not null)
+        {
+            payload["sandboxPolicy"] = BuildSandboxPolicyPayload(options.SandboxPolicy);
+        }
+
+        if (options.HasServiceTier)
+        {
+            payload["serviceTier"] = options.ServiceTier is { } tier ? MapServiceTier(tier) : null;
+        }
+
+        if (options.ServiceTierForTurn is not null)
+        {
+            payload["serviceTierForTurn"] = MapServiceTierForTurn(options.ServiceTierForTurn.Value);
+        }
+
+        if (options.Summary is not null)
+        {
+            payload["summary"] = MapReasoningSummary(options.Summary.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(options.WorkingDirectory))
+        {
+            payload["cwd"] = options.WorkingDirectory;
+        }
+
         string? turnTrigger = string.IsNullOrWhiteSpace(options.TurnTrigger) ? options.Source : options.TurnTrigger;
         if (!string.IsNullOrWhiteSpace(turnTrigger)) payload["turnTrigger"] = turnTrigger;
         if (options.CyberAccessProgram is not null) payload["cyberAccessProgram"] = MapCyberAccessProgram(options.CyberAccessProgram.Value);
@@ -1662,6 +2058,9 @@ internal static class CodexProtocol
         => new()
         {
             Diff = GetString(payload, "diff") ?? string.Empty,
+            PathUri = GetString(payload, "pathUri"),
+            MovePath = GetString(GetObject(payload, "kind"), "move_path"),
+            MovePathUri = GetString(GetObject(payload, "kind"), "movePathUri"),
             Kind = ParsePatchChangeKind(GetNode(payload, "kind")),
             Path = GetString(payload, "path") ?? string.Empty,
         };
@@ -1808,10 +2207,13 @@ internal static class CodexProtocol
             },
             "image" => new CodexImageInput
             {
+                FileId = GetString(payload, "fileId"),
+                Detail = GetString(payload, "detail"),
                 Url = GetString(payload, "url") ?? string.Empty,
             },
             "localImage" => new CodexLocalImageInput
             {
+                Detail = GetString(payload, "detail"),
                 Path = GetString(payload, "path") ?? string.Empty,
             },
             "skill" => new CodexSkillInput
@@ -1826,6 +2228,8 @@ internal static class CodexProtocol
             },
             "externalMessage" => new CodexExternalMessageInput
             {
+                Kind = GetString(payload, "kind"),
+                Retain = GetBool(payload, "retain") ?? false,
                 ToolName = GetString(payload, "toolName") ?? string.Empty,
                 Namespace = GetString(payload, "namespace") ?? string.Empty,
                 Content = GetString(payload, "content") ?? string.Empty,
@@ -1871,11 +2275,15 @@ internal static class CodexProtocol
     private static CodexCollabAgentTool ParseCollabAgentTool(string? value)
         => value switch
         {
-            "spawnAgent" => CodexCollabAgentTool.SpawnAgent,
-            "sendInput" => CodexCollabAgentTool.SendInput,
+            "spawnAgent" or "spawn_agent" => CodexCollabAgentTool.SpawnAgent,
+            "sendMessage" or "send_message" => CodexCollabAgentTool.SendMessage,
+            "followupTask" or "followup_task" => CodexCollabAgentTool.FollowupTask,
+            "interruptAgent" or "interrupt_agent" => CodexCollabAgentTool.InterruptAgent,
+            "listAgents" or "list_agents" => CodexCollabAgentTool.ListAgents,
+            "sendInput" or "send_input" => CodexCollabAgentTool.SendInput,
             "resumeAgent" => CodexCollabAgentTool.ResumeAgent,
             "wait" => CodexCollabAgentTool.Wait,
-            "closeAgent" => CodexCollabAgentTool.CloseAgent,
+            "closeAgent" or "close_agent" => CodexCollabAgentTool.CloseAgent,
             _ => CodexCollabAgentTool.SpawnAgent,
         };
 
@@ -1926,6 +2334,8 @@ internal static class CodexProtocol
         {
             Type = type,
             AuthMode = ParseAccountTypeAsAuthMode(type),
+            WorkspaceName = GetString(payload, "workspaceName"),
+            UsesCodexManagedCredentials = GetBool(payload, "usesCodexManagedCredentials"),
             Email = GetString(payload, "email"),
             PlanType = ParsePlanType(GetString(payload, "planType")),
             RawPayload = payload.DeepClone().AsObject(),
@@ -2065,6 +2475,7 @@ internal static class CodexProtocol
             "inProgress" or "in_progress" => CodexCollabAgentToolCallStatus.InProgress,
             "completed" => CodexCollabAgentToolCallStatus.Completed,
             "failed" => CodexCollabAgentToolCallStatus.Failed,
+            "interrupted" => CodexCollabAgentToolCallStatus.Interrupted,
             _ => CodexCollabAgentToolCallStatus.InProgress,
         };
 
@@ -2108,6 +2519,8 @@ internal static class CodexProtocol
             "high" => CodexReasoningEffort.High,
             "xhigh" => CodexReasoningEffort.XHigh,
             "max" => CodexReasoningEffort.Max,
+            "persistent" => CodexReasoningEffort.Persistent,
+            "ultra" => CodexReasoningEffort.Ultra,
             _ => CodexReasoningEffort.Medium,
         };
 
@@ -2131,6 +2544,7 @@ internal static class CodexProtocol
         => value switch
         {
             "commentary" => CodexMessagePhase.Commentary,
+            "partialAnswer" or "partial_answer" => CodexMessagePhase.PartialAnswer,
             "finalAnswer" => CodexMessagePhase.FinalAnswer,
             "final_answer" => CodexMessagePhase.FinalAnswer,
             _ => null,
@@ -2140,6 +2554,10 @@ internal static class CodexProtocol
         => value switch
         {
             "agent_message" => "agentMessage",
+            "tool_call" => "toolCall",
+            "collab_tool_call" => "collabAgentToolCall",
+            "sub_agent_activity" => "subAgentActivity",
+            "function_call_output" => "functionCallOutput",
             "command_execution" => "commandExecution",
             "file_change" => "fileChange",
             "mcp_tool_call" => "mcpToolCall",
@@ -2218,7 +2636,7 @@ internal static class CodexProtocol
     private static string MapNetworkAccess(CodexNetworkAccess networkAccess)
         => networkAccess == CodexNetworkAccess.Enabled ? "enabled" : "restricted";
 
-    private static string MapReasoningEffort(CodexReasoningEffort effort)
+    internal static string MapReasoningEffort(CodexReasoningEffort effort)
         => effort switch
         {
             CodexReasoningEffort.None => "none",
@@ -2228,6 +2646,8 @@ internal static class CodexProtocol
             CodexReasoningEffort.High => "high",
             CodexReasoningEffort.XHigh => "xhigh",
             CodexReasoningEffort.Max => "max",
+            CodexReasoningEffort.Persistent => "persistent",
+            CodexReasoningEffort.Ultra => "ultra",
             _ => "medium",
         };
 
@@ -2236,6 +2656,7 @@ internal static class CodexProtocol
         {
             CodexWebSearchMode.Live => "live",
             CodexWebSearchMode.Cached => "cached",
+            CodexWebSearchMode.Indexed => "indexed",
             _ => "disabled",
         };
 
@@ -2272,6 +2693,8 @@ internal static class CodexProtocol
     private static string MapThreadGoalStatus(CodexThreadGoalStatus status)
         => status switch
         {
+            CodexThreadGoalStatus.Blocked => "blocked",
+            CodexThreadGoalStatus.UsageLimited => "usageLimited",
             CodexThreadGoalStatus.Paused => "paused",
             CodexThreadGoalStatus.BudgetLimited => "budgetLimited",
             CodexThreadGoalStatus.Complete => "complete",
@@ -2281,6 +2704,8 @@ internal static class CodexProtocol
     private static CodexThreadGoalStatus ParseThreadGoalStatus(string? status)
         => status switch
         {
+            "blocked" => CodexThreadGoalStatus.Blocked,
+            "usageLimited" => CodexThreadGoalStatus.UsageLimited,
             "paused" => CodexThreadGoalStatus.Paused,
             "budgetLimited" or "budget_limited" => CodexThreadGoalStatus.BudgetLimited,
             "complete" => CodexThreadGoalStatus.Complete,
@@ -2346,15 +2771,15 @@ internal static class CodexProtocol
             return (null, null);
         }
 
-        string trimmed = userAgent.Trim();
+        string trimmed = userAgent.Split(" (", 2, StringSplitOptions.None)[0].Trim();
         int slash = trimmed.IndexOf('/');
         if (slash > 0 && slash < trimmed.Length - 1)
         {
-            return (trimmed[..slash], trimmed[(slash + 1)..]);
+            return (trimmed[..slash], trimmed[(slash + 1)..].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault());
         }
 
-        string[] parts = trimmed.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (parts.Length == 2)
+        string[] parts = trimmed.Split((char[]?)null, 3, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length >= 2)
         {
             return (parts[0], parts[1]);
         }
@@ -2413,6 +2838,16 @@ internal static class CodexProtocol
             "enterprise_cbp_usage_based" => CodexPlanType.EnterpriseCbpUsageBased,
             "enterprise" => CodexPlanType.Enterprise,
             "edu" => CodexPlanType.Edu,
+            "promax" => CodexPlanType.Promax,
+            "self_serve_business_prolite" => CodexPlanType.SelfServeBusinessProlite,
+            "ent26" => CodexPlanType.Ent26,
+            "hc_consumption" => CodexPlanType.HcConsumption,
+            "law" => CodexPlanType.Law,
+            "finserv" => CodexPlanType.Finserv,
+            "edu_plus" => CodexPlanType.EduPlus,
+            "edu_pro" => CodexPlanType.EduPro,
+            "sci" => CodexPlanType.Sci,
+            "sci_plus" => CodexPlanType.SciPlus,
             _ => CodexPlanType.Unknown,
         };
 
@@ -2423,6 +2858,12 @@ internal static class CodexProtocol
             "chatgpt" => CodexAuthMode.Chatgpt,
             "chatgptAuthTokens" => CodexAuthMode.ChatgptAuthTokens,
             "agentIdentity" => CodexAuthMode.AgentIdentity,
+            "amazonBedrock" => CodexAuthMode.AmazonBedrock,
+            "gcp" => CodexAuthMode.Gcp,
+            "headers" => CodexAuthMode.Headers,
+            "personalAccessToken" => CodexAuthMode.PersonalAccessToken,
+            "bedrockApiKey" => CodexAuthMode.BedrockApiKey,
+            "bedrockAccessKeys" => CodexAuthMode.BedrockAccessKeys,
             _ => CodexAuthMode.Unknown,
         };
 
@@ -2432,6 +2873,12 @@ internal static class CodexProtocol
             "apiKey" => CodexAuthMode.ApiKey,
             "chatgpt" => CodexAuthMode.Chatgpt,
             "chatgptAuthTokens" => CodexAuthMode.ChatgptAuthTokens,
+            "amazonBedrock" => CodexAuthMode.AmazonBedrock,
+            "gcp" => CodexAuthMode.Gcp,
+            "headers" => CodexAuthMode.Headers,
+            "personalAccessToken" => CodexAuthMode.PersonalAccessToken,
+            "bedrockApiKey" => CodexAuthMode.BedrockApiKey,
+            "bedrockAccessKeys" => CodexAuthMode.BedrockAccessKeys,
             _ => CodexAuthMode.Unknown,
         };
 

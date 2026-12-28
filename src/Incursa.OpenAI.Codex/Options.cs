@@ -99,6 +99,11 @@ public sealed record CodexConfigObject : CodexConfigValue
 /// </summary>
 public record CodexThreadOptions
 {
+    internal bool IsolatedDynamicTools { get; init; }
+
+    /// <summary>Local functions to register on start or bind on resume or fork.</summary>
+    public IReadOnlyList<CodexFunctionTool>? Tools { get; init; }
+
     /// <summary>
     /// Gets the approval policy applied to turns in the thread.
     /// </summary>
@@ -152,7 +157,17 @@ public record CodexThreadOptions
     /// <summary>
     /// Gets the service tier requested for the thread.
     /// </summary>
-    public CodexServiceTier? ServiceTier { get; init; }
+    public CodexServiceTier? ServiceTier
+    {
+        get;
+        init
+        {
+            field = value;
+            HasServiceTier = true;
+        }
+    }
+
+    internal bool HasServiceTier { get; private init; }
 
     /// <summary>
     /// Gets the working directory used by the thread.
@@ -218,6 +233,27 @@ public sealed record CodexThreadForkOptions : CodexThreadOptions;
 /// </summary>
 public sealed record CodexTurnOptions
 {
+    /// <summary>Replaces context by source. An empty map clears it.</summary>
+    public IReadOnlyDictionary<string, CodexAdditionalContext>? AdditionalContext { get; init; }
+
+    /// <summary>Replaces unprotected client metadata.</summary>
+    public IReadOnlyDictionary<string, string>? ClientMetadata { get; init; }
+
+    /// <summary>Merges turn metadata after replacement.</summary>
+    public IReadOnlyDictionary<string, string>? ClientMetadataPatch { get; init; }
+
+    /// <summary>Turn that triggered this work.</summary>
+    public string? ParentTurnId { get; init; }
+
+    /// <summary>First turn in the chain of work.</summary>
+    public string? RootTurnId { get; init; }
+
+    /// <summary>Caller-supplied message identifier.</summary>
+    public string? ClientUserMessageId { get; init; }
+
+    /// <summary>Plugins to disable for this turn.</summary>
+    public IReadOnlyList<string>? DisabledPluginIds { get; init; }
+
     /// <summary>
     /// Gets the approval policy applied to this turn.
     /// </summary>
@@ -256,7 +292,17 @@ public sealed record CodexTurnOptions
     /// <summary>
     /// Gets the service tier requested for this turn.
     /// </summary>
-    public CodexServiceTier? ServiceTier { get; init; }
+    public CodexServiceTier? ServiceTier
+    {
+        get;
+        init
+        {
+            field = value;
+            HasServiceTier = true;
+        }
+    }
+
+    internal bool HasServiceTier { get; private init; }
 
     /// <summary>
     /// Gets the service tier used only for this new turn request. A null value inherits
@@ -314,6 +360,18 @@ public sealed record CodexThreadReadOptions
 /// </summary>
 public sealed record CodexThreadListOptions
 {
+    /// <summary>Restricts history to the signed-in account.</summary>
+    public bool? CurrentAccountOnly { get; init; }
+
+    /// <summary>Limits the page to these thread identifiers.</summary>
+    public IReadOnlyList<string>? IncludedThreadIds { get; init; }
+
+    /// <summary>Omits these thread identifiers.</summary>
+    public IReadOnlyList<string>? ExcludedThreadIds { get; init; }
+
+    /// <summary>Filters by client originator.</summary>
+    public IReadOnlyList<string>? Originators { get; init; }
+
     /// <summary>
     /// Gets an archive filter for listed threads.
     /// </summary>
@@ -372,7 +430,17 @@ public sealed record CodexThreadListOptions
     /// <summary>
     /// Gets the optional section filter for listed threads.
     /// </summary>
-    public string? SectionId { get; init; }
+    public string? SectionId
+    {
+        get;
+        init
+        {
+            field = value;
+            HasSectionId = true;
+        }
+    }
+
+    internal bool HasSectionId { get; private init; }
 }
 
 /// <summary>
@@ -380,6 +448,15 @@ public sealed record CodexThreadListOptions
 /// </summary>
 public sealed record CodexModelListOptions
 {
+    /// <summary>Selects a configured provider.</summary>
+    public string? ModelProvider { get; init; }
+
+    /// <summary>Opaque continuation from the previous page.</summary>
+    public string? Cursor { get; init; }
+
+    /// <summary>Maximum number of models to return.</summary>
+    public int? Limit { get; init; }
+
     /// <summary>
     /// Gets a value indicating whether hidden models should be returned.
     /// </summary>
@@ -402,6 +479,21 @@ public sealed record CodexPlanModeOptions
 /// </summary>
 public sealed class CodexClientOptions
 {
+    /// <summary>Named roles for the local app-server process.</summary>
+    public IReadOnlyDictionary<string, CodexSubAgentDefinition>? SubAgents { get; set; }
+
+    /// <summary>Answers questions on the local app-server connection.</summary>
+    public CodexUserInputHandler? UserInputHandler { get; set; }
+
+    /// <summary>Maximum time to wait for a question response.</summary>
+    public TimeSpan UserInputTimeout { get; set; } = TimeSpan.FromMinutes(2);
+
+    /// <summary>Handles standard MCP prompts. Unhandled prompts are canceled.</summary>
+    public CodexMcpElicitationHandler? McpElicitationHandler { get; set; }
+
+    /// <summary>Allows concurrent read-only functions. All other calls remain exclusive.</summary>
+    public bool AllowConcurrentReadOnlyTools { get; set; }
+
     /// <summary>
     /// Gets or sets the backend transport selected for the client.
     /// </summary>
@@ -473,5 +565,58 @@ public sealed class CodexClientOptions
     /// </summary>
     public CodexAsyncApprovalHandler? AsyncApprovalHandler { get; set; }
 
-    internal ICodexProcessLauncher? ProcessLauncher { get; set; }
+    /// <summary>Optional trusted local launcher. It receives the effective process environment.</summary>
+    public ICodexProcessLauncher? ProcessLauncher { get; set; }
+}
+
+/// <summary>Source-labelled context. Untrusted content is represented as tool output.</summary>
+public sealed record CodexAdditionalContext(string Value, string? Name = null)
+{
+    /// <summary>Set only for trusted instructions authored by the host application.</summary>
+    public bool Application { get; init; }
+}
+
+/// <summary>Structured steering input with its own attribution and context.</summary>
+public sealed record CodexSteerRequest(IReadOnlyList<CodexInputItem> Input)
+{
+    /// <summary>Caller-supplied identifier for the steering message.</summary>
+    public string? ClientUserMessageId { get; init; }
+
+    /// <summary>Replaces unprotected client metadata.</summary>
+    public IReadOnlyDictionary<string, string>? ClientMetadata { get; init; }
+
+    /// <summary>Merges metadata after replacement.</summary>
+    public IReadOnlyDictionary<string, string>? ClientMetadataPatch { get; init; }
+
+    /// <summary>Replaces context by source. An empty map clears it.</summary>
+    public IReadOnlyDictionary<string, CodexAdditionalContext>? AdditionalContext { get; init; }
+}
+
+/// <summary>Settings for later steps of an active turn. Future turns keep their defaults.</summary>
+public sealed record CodexTurnSettings
+{
+    /// <summary>Model to use after publication.</summary>
+    public string? Model { get; init; }
+
+    /// <summary>Reasoning effort for later steps.</summary>
+    public CodexReasoningEffort? Effort { get; init; }
+
+    /// <summary>Summary preference for later steps.</summary>
+    public CodexReasoningSummary? Summary { get; init; }
+
+    /// <summary>Reviewer for subsequent approvals.</summary>
+    public CodexApprovalsReviewer? ApprovalsReviewer { get; init; }
+
+    /// <summary>Requested speed. Explicit null clears it and omission preserves it.</summary>
+    public CodexServiceTier? ServiceTier
+    {
+        get;
+        init
+        {
+            field = value;
+            HasServiceTier = true;
+        }
+    }
+
+    internal bool HasServiceTier { get; private init; }
 }

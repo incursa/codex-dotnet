@@ -9,7 +9,7 @@ internal sealed class CodexTurnSession
     private readonly List<CodexInputItem> _steeredInput = new();
     private readonly List<CodexThreadItem> _items = new();
     private readonly CodexTurnConsumerGate? _consumerGate;
-    private readonly Func<string, IReadOnlyList<CodexInputItem>, CancellationToken, Task> _steerHandler;
+    private readonly Func<string, IReadOnlyList<CodexInputItem>, CodexSteerRequest?, CancellationToken, Task> _steerHandler;
     private readonly Func<string, CancellationToken, Task> _interruptHandler;
     private bool _consumerClaimed;
     private bool _interruptRequested;
@@ -28,6 +28,18 @@ internal sealed class CodexTurnSession
         Func<string, IReadOnlyList<CodexInputItem>, CancellationToken, Task> steerHandler,
         Func<string, CancellationToken, Task> interruptHandler,
         CodexTurnConsumerGate? consumerGate = null)
+        : this(threadId, turnId, input, options, (id, items, _, token) => steerHandler(id, items, token), interruptHandler, consumerGate)
+    {
+    }
+
+    internal CodexTurnSession(
+        string threadId,
+        string turnId,
+        IReadOnlyList<CodexInputItem> input,
+        CodexTurnOptions? options,
+        Func<string, IReadOnlyList<CodexInputItem>, CodexSteerRequest?, CancellationToken, Task> steerHandler,
+        Func<string, CancellationToken, Task> interruptHandler,
+        CodexTurnConsumerGate? consumerGate)
     {
         _threadId = string.IsNullOrWhiteSpace(threadId) ? string.Empty : threadId;
         _id = string.IsNullOrWhiteSpace(turnId) ? string.Empty : turnId;
@@ -175,7 +187,10 @@ internal sealed class CodexTurnSession
         }
     }
 
-    public async Task SteerAsync(IReadOnlyList<CodexInputItem> input, CancellationToken cancellationToken)
+    public Task SteerAsync(IReadOnlyList<CodexInputItem> input, CancellationToken cancellationToken)
+        => SteerAsync(input, null, cancellationToken);
+
+    internal async Task SteerAsync(IReadOnlyList<CodexInputItem> input, CodexSteerRequest? request, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         lock (_gate)
@@ -189,12 +204,12 @@ internal sealed class CodexTurnSession
         string turnId = Id;
         try
         {
-            await _steerHandler(turnId, input, cancellationToken).ConfigureAwait(false);
+            await _steerHandler(turnId, input, request, cancellationToken).ConfigureAwait(false);
         }
         catch (CodexJsonRpcException exception) when (TryGetActiveTurnMismatch(exception, turnId, out string activeTurnId))
         {
             BindTurnId(activeTurnId);
-            await _steerHandler(activeTurnId, input, cancellationToken).ConfigureAwait(false);
+            await _steerHandler(activeTurnId, input, request, cancellationToken).ConfigureAwait(false);
         }
 
         lock (_gate)
@@ -261,6 +276,9 @@ internal sealed class CodexTurnSession
                     _id = startedTurn.Turn.Id;
                     _status = CodexTurnStatus.InProgress;
                     break;
+                case CodexThreadTokenUsageUpdatedEvent usage:
+                    _usage = usage.TokenUsage;
+                    break;
                 case CodexItemCompletedEvent completed:
                     _items.Add(completed.Item);
                     break;
@@ -274,13 +292,9 @@ internal sealed class CodexTurnSession
                         _id = completedTurn.Turn.Id;
                     }
                     _status = completedTurn.Turn.Status;
-                    _usage = completedTurn.Turn.Usage;
+                    _usage = completedTurn.Turn.Usage ?? _usage;
                     _error = completedTurn.Turn.Error;
-                    if (completedTurn.Turn.Items.Count > 0)
-                    {
-                        _items.Clear();
-                        _items.AddRange(completedTurn.Turn.Items);
-                    }
+                    CodexAnswerTracker.MergeTerminalItems(_items, completedTurn.Turn);
                     break;
                 case CodexTurnFailedEvent failedTurn:
                     if (!string.IsNullOrWhiteSpace(failedTurn.ThreadId))
@@ -292,7 +306,7 @@ internal sealed class CodexTurnSession
                         _id = failedTurn.Turn.Id;
                     }
                     _status = failedTurn.Turn.Status;
-                    _usage = failedTurn.Turn.Usage;
+                    _usage = failedTurn.Turn.Usage ?? _usage;
                     _error = failedTurn.Turn.Error;
                     if (failedTurn.Turn.Items.Count > 0)
                     {
@@ -300,7 +314,7 @@ internal sealed class CodexTurnSession
                         _items.AddRange(failedTurn.Turn.Items);
                     }
                     break;
-                case CodexThreadErrorEvent threadError:
+                case CodexThreadErrorEvent { WillRetry: false } threadError:
                     _status = CodexTurnStatus.Failed;
                     _error = threadError.Error;
                     break;
