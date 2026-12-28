@@ -213,7 +213,6 @@ internal sealed class CodexExecTransport : ICodexTransport
     public ValueTask DisposeAsync()
     {
         _disposed = true;
-        _initializeGate.Dispose();
         _events.Complete();
         return ValueTask.CompletedTask;
     }
@@ -503,8 +502,7 @@ internal sealed class CodexExecTransport : ICodexTransport
         }
 
         CodexServiceTier? effectiveServiceTier = effectiveTurnOptions.ServiceTierForTurn
-            ?? effectiveTurnOptions.ServiceTier
-            ?? threadOptions?.ServiceTier;
+            ?? (effectiveTurnOptions.HasServiceTier ? effectiveTurnOptions.ServiceTier : threadOptions?.ServiceTier);
         if (effectiveServiceTier is not null)
         {
             args.Add("--config");
@@ -618,6 +616,8 @@ internal sealed class CodexExecTransport : ICodexTransport
                 case CodexTextInput text when !string.IsNullOrWhiteSpace(text.Text):
                     textParts.Add(text.Text);
                     break;
+                case CodexImageInput { FileId: not null } or CodexImageInput { Detail: not null } or CodexLocalImageInput { Detail: not null }:
+                    throw new CodexCapabilityNotSupportedException("Image file references and detail", CodexBackendSelection.Exec);
                 case CodexImageInput image when !string.IsNullOrWhiteSpace(image.Url):
                     imageParts.Add(image.Url);
                     break;
@@ -702,6 +702,7 @@ internal sealed class CodexExecTransport : ICodexTransport
         {
             CodexWebSearchMode.Disabled => "disabled",
             CodexWebSearchMode.Cached => "cached",
+            CodexWebSearchMode.Indexed => "indexed",
             CodexWebSearchMode.Live => "live",
             _ => "disabled",
         };

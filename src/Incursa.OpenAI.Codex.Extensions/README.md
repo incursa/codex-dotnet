@@ -56,6 +56,14 @@ app.Run();
 
 If your app already has a [`CodexClientOptions`](https://github.com/incursa/codex-dotnet/blob/main/src/Incursa.OpenAI.Codex/Options.cs) configuration section, use [`AddCodex(IConfiguration)`](https://github.com/incursa/codex-dotnet/blob/main/src/Incursa.OpenAI.Codex.Extensions/CodexServiceCollectionExtensions.cs) to bind it directly.
 
+## Optional services
+
+`AddCodex` resolves registered `CodexUserInputHandler`, `CodexMcpElicitationHandler`
+and `ICodexProcessLauncher` services when it creates the singleton client.
+Explicit values on `CodexClientOptions` take precedence. Register collaborators
+with singleton-compatible lifetimes. The launcher receives the process environment,
+which can contain credentials.
+
 ## Package Boundary
 
 - [`Incursa.OpenAI.Codex`](https://github.com/incursa/codex-dotnet/blob/main/src/Incursa.OpenAI.Codex/README.md): runtime behavior and transport interaction

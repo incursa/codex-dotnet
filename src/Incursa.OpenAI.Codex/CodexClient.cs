@@ -8,11 +8,12 @@ namespace Incursa.OpenAI.Codex;
 /// <summary>
 /// Provides the high-level entry point for communicating with a Codex runtime.
 /// </summary>
-public sealed class CodexClient : IAsyncDisposable
+public sealed partial class CodexClient : IAsyncDisposable
 {
     private readonly SemaphoreSlim _initializationGate = new(1, 1);
     private readonly CodexTurnConsumerGate _turnConsumerGate = new();
     private readonly ICodexTransport _transport;
+    private readonly CancellationTokenSource _lifetime = new();
     private bool _disposed;
     private bool _initialized;
 
@@ -31,6 +32,10 @@ public sealed class CodexClient : IAsyncDisposable
     public CodexClient(CodexClientOptions? options)
     {
         Options = options ?? new CodexClientOptions();
+        if (Options.BackendSelection == CodexBackendSelection.Exec && Options.SubAgents is { Count: > 0 })
+        {
+            throw new CodexCapabilityNotSupportedException(nameof(CodexClientOptions.SubAgents), CodexBackendSelection.Exec);
+        }
         Options.ProcessLauncher ??= new ProcessCodexProcessLauncher();
         _transport = Options.BackendSelection switch
         {
@@ -84,12 +89,15 @@ public sealed class CodexClient : IAsyncDisposable
         await _initializationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            ThrowIfDisposed();
             if (_initialized)
             {
                 return Metadata ?? throw new InvalidOperationException("CodexClient initialization completed without metadata.");
             }
 
-            Metadata = await _transport.InitializeAsync(cancellationToken).ConfigureAwait(false);
+            using CancellationTokenSource startup = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
+            Metadata = await _transport.InitializeAsync(startup.Token).ConfigureAwait(false);
+            ThrowIfDisposed();
             Capabilities = _transport.Capabilities;
             _initialized = true;
             return Metadata;
@@ -129,6 +137,7 @@ public sealed class CodexClient : IAsyncDisposable
 
         if (Options.BackendSelection == CodexBackendSelection.Exec)
         {
+            EnsureCapability(options?.Tools is not { Count: > 0 }, nameof(CodexThreadOptions.Tools));
             return new CodexThread(this, options, started: false);
         }
 
@@ -156,6 +165,7 @@ public sealed class CodexClient : IAsyncDisposable
 
         if (Options.BackendSelection == CodexBackendSelection.Exec)
         {
+            EnsureCapability(options?.Tools is not { Count: > 0 }, nameof(CodexThreadOptions.Tools));
             return new CodexThread(this, options, threadId, started: true);
         }
 
@@ -236,7 +246,7 @@ public sealed class CodexClient : IAsyncDisposable
     public async Task<CodexThread> UnarchiveThreadAsync(string threadId, CancellationToken cancellationToken = default)
     {
         CodexThreadHandleState handle = await UnarchiveThreadHandleAsync(threadId, cancellationToken).ConfigureAwait(false);
-        return new CodexThread(this, handle.Defaults, handle.Snapshot.Id, started: true);
+        return new CodexThread(this, handle.Defaults, handle.Snapshot.Id, started: true, resumeOnTurn: handle.Snapshot.Status is CodexNotLoadedThreadStatus);
     }
 
     /// <summary>
@@ -379,8 +389,17 @@ public sealed class CodexClient : IAsyncDisposable
         }
 
         _disposed = true;
-        _initializationGate.Dispose();
-        await _transport.DisposeAsync().ConfigureAwait(false);
+        await _lifetime.CancelAsync().ConfigureAwait(false);
+        await _initializationGate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            await _transport.DisposeAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            _lifetime.Dispose();
+            _initializationGate.Release();
+        }
     }
 
     internal async Task<CodexThreadHandleState> StartThreadHandleAsync(
@@ -432,11 +451,14 @@ public sealed class CodexClient : IAsyncDisposable
         return await _transport.ReadThreadAsync(threadId, options, cancellationToken).ConfigureAwait(false);
     }
 
-    internal async Task<CodexThreadSnapshot> SetThreadNameAsync(
+    /// <summary>Renames a saved thread without resuming it.</summary>
+    public async Task<CodexThreadSnapshot> SetThreadNameAsync(
         string threadId,
         string name,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken = default)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(threadId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
         EnsureCapability(Capabilities?.SupportsSetThreadName == true, nameof(CodexThread.SetNameAsync));
         return await _transport.SetThreadNameAsync(threadId, name, cancellationToken).ConfigureAwait(false);
@@ -526,6 +548,13 @@ public sealed class CodexClient : IAsyncDisposable
                 : null,
             options?.ServiceTierForTurn is not null ? "per-turn service tier" : null,
             options?.CyberAccessProgram is not null ? "cyber access program" : null);
+        if (Options.BackendSelection == CodexBackendSelection.Exec && options is not null &&
+            (options.AdditionalContext is not null || options.ClientMetadata is not null || options.ClientMetadataPatch is not null || options.ClientUserMessageId is not null ||
+             options.ParentTurnId is not null || options.RootTurnId is not null || options.DisabledPluginIds is not null))
+        {
+            throw new CodexCapabilityNotSupportedException("Turn metadata and plugin overrides", Options.BackendSelection);
+        }
+
         EnsureCapability(Capabilities?.SupportsThreadStreaming == true, nameof(CodexThread.StartTurnAsync));
         return await _transport.StartTurnAsync(threadId, input, threadOptions, options, cancellationToken).ConfigureAwait(false);
     }
@@ -729,7 +758,7 @@ public sealed class CodexChatGptDeviceCodeLoginHandle
 /// <summary>
 /// Represents a Codex conversation thread that can run turns and read thread state.
 /// </summary>
-public sealed class CodexThread
+public sealed partial class CodexThread
 {
     private readonly CodexClient _client;
     private readonly CodexThreadOptions? _defaults;
@@ -737,12 +766,13 @@ public sealed class CodexThread
     private string? _id;
     private bool _started;
 
-    internal CodexThread(CodexClient client, CodexThreadOptions? defaults, string? id = null, bool started = false)
+    internal CodexThread(CodexClient client, CodexThreadOptions? defaults, string? id = null, bool started = false, bool resumeOnTurn = false)
     {
         _client = client;
         _defaults = defaults;
         _id = string.IsNullOrWhiteSpace(id) ? null : id;
         _started = started || _id is not null;
+        _resumeOnTurn = resumeOnTurn;
     }
 
     /// <summary>
@@ -845,6 +875,28 @@ public sealed class CodexThread
         CodexTurnOptions? options = null,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(input);
+        lock (_queued)
+        {
+            if (_queued.Count > 0)
+            {
+                input = [.. _queued, .. input];
+                _queued.Clear();
+            }
+        }
+
+        input = CodexProtocol.NormalizePrompt(input);
+        if (options?.OutputSchema is not null and not System.Text.Json.Nodes.JsonObject)
+        {
+            throw new ArgumentException("Output schema must be a JSON object.", nameof(options));
+        }
+
+        if (_resumeOnTurn)
+        {
+            await ResumeIfNeededAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         string? threadId = _id;
         if (_client.Options.BackendSelection == CodexBackendSelection.AppServer && string.IsNullOrWhiteSpace(threadId))
         {
@@ -1076,22 +1128,21 @@ public sealed class CodexThread
     private CodexTurnOptions MergeTurnOptions(CodexTurnOptions? options)
     {
         CodexThreadOptions defaults = _defaults ?? new CodexThreadOptions();
-        return new CodexTurnOptions
+        options ??= new CodexTurnOptions();
+        if (!options.HasServiceTier && defaults.HasServiceTier)
         {
-            ApprovalPolicy = options?.ApprovalPolicy ?? defaults.ApprovalPolicy,
-            ApprovalsReviewer = options?.ApprovalsReviewer ?? defaults.ApprovalsReviewer,
-            Effort = options?.Effort ?? defaults.ModelReasoningEffort,
-            Model = options?.Model ?? defaults.Model,
-            OutputSchema = options?.OutputSchema,
-            Personality = options?.Personality ?? defaults.Personality,
-            SandboxPolicy = options?.SandboxPolicy ?? defaults.Sandbox,
-            ServiceTier = options?.ServiceTier ?? defaults.ServiceTier,
-            ServiceTierForTurn = options?.ServiceTierForTurn,
-            Summary = options?.Summary,
-            Source = options?.Source,
-            TurnTrigger = options?.TurnTrigger,
-            CyberAccessProgram = options?.CyberAccessProgram,
-            WorkingDirectory = options?.WorkingDirectory ?? defaults.WorkingDirectory,
+            options = options with { ServiceTier = defaults.ServiceTier };
+        }
+
+        return options with
+        {
+            ApprovalPolicy = options.ApprovalPolicy ?? defaults.ApprovalPolicy,
+            ApprovalsReviewer = options.ApprovalsReviewer ?? defaults.ApprovalsReviewer,
+            Effort = options.Effort ?? defaults.ModelReasoningEffort,
+            Model = options.Model ?? defaults.Model,
+            Personality = options.Personality ?? defaults.Personality,
+            SandboxPolicy = options.SandboxPolicy ?? defaults.Sandbox,
+            WorkingDirectory = options.WorkingDirectory ?? defaults.WorkingDirectory,
         };
     }
 
@@ -1130,7 +1181,7 @@ public sealed class CodexThread
 /// <summary>
 /// Represents an active Codex turn and exposes streaming, steering, and interruption operations.
 /// </summary>
-public sealed class CodexTurn
+public sealed partial class CodexTurn
 {
     private readonly CodexTurnSession _session;
     private readonly CodexReplayObservable<CodexThreadEvent> _events;
@@ -1228,19 +1279,29 @@ public sealed class CodexTurn
     /// <returns>The completed turn result.</returns>
     public async Task<CodexRunResult> RunAsync(CancellationToken cancellationToken = default)
     {
+        CodexAnswerTracker answers = new();
+        string? diff = null;
         await foreach (CodexThreadEvent evt in StreamAsync(cancellationToken).ConfigureAwait(false))
         {
+            answers.Observe(evt);
             switch (evt)
             {
+                case CodexTurnDiffUpdatedEvent update:
+                    diff = update.Diff;
+                    break;
+                case CodexTurnCompletedEvent completed when completed.Turn.Status == CodexTurnStatus.Failed:
+                    throw new CodexTurnFailedException(completed.Turn);
                 case CodexTurnCompletedEvent completed:
                     return new CodexRunResult
                     {
+                        Turn = completed.Turn,
+                        Diff = diff,
                         Items = _session.Items,
                         Usage = completed.Turn.Usage ?? _session.Usage,
-                        FinalResponse = CodexResultHelpers.SelectFinalResponse(_session.Items),
+                        FinalResponse = answers.Resolve(_session.Items),
                     };
                 case CodexTurnFailedEvent failed:
-                    throw CodexResultHelpers.ToException(failed.Turn);
+                    throw new CodexTurnFailedException(failed.Turn);
             }
         }
 
@@ -1264,7 +1325,14 @@ public sealed class CodexTurn
     /// <returns>A task that completes when the steer request has been sent.</returns>
     public async Task SteerAsync(IReadOnlyList<CodexInputItem> input, CancellationToken cancellationToken = default)
     {
-        await _session.SteerAsync(input, cancellationToken).ConfigureAwait(false);
+        await _session.SteerAsync(CodexProtocol.NormalizePrompt(input), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Steers a running turn with ordered inputs, message attribution and context.</summary>
+    public async Task SteerAsync(CodexSteerRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        await _session.SteerAsync(CodexProtocol.NormalizePrompt(request.Input), request, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

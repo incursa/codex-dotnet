@@ -17,20 +17,22 @@ internal static class CodexRetryPolicy
             : -32000;
 
         string message = error.TryGetPropertyValue("message", out JsonNode? messageNode)
-            ? messageNode?.GetValue<string>() ?? "Unknown JSON-RPC error"
+            ? messageNode?.ToString() ?? "Unknown JSON-RPC error"
             : "Unknown JSON-RPC error";
 
         JsonNode? data = error.TryGetPropertyValue("data", out JsonNode? dataNode) ? dataNode : null;
 
         return code switch
         {
+            -32001 when message == "Server overloaded; retry later." && data is null => new CodexQueueFullException(message),
             -32700 => new CodexParseException(message, data),
             -32600 => new CodexInvalidRequestException(message, data),
             -32601 => new CodexMethodNotFoundException(message, data),
             -32602 => new CodexInvalidParamsException(message, data),
             -32603 => new CodexInternalRpcException(message, data),
             _ when code is >= -32099 and <= -32000 && IsRetryablePayload(message, data) => MapServerBusy(message, data),
-            _ when code is >= -32099 and <= -32000 => new CodexServerBusyException(message, data),
+            _ when code is >= -32099 and <= -32000 && message == "server busy" => new CodexServerBusyException(message, data),
+            _ when code is >= -32099 and <= -32000 => new CodexRpcException(code, message, data),
             _ => new CodexInvalidRequestException(message, data),
         };
     }
@@ -46,7 +48,8 @@ internal static class CodexRetryPolicy
         double jitterRatio = 0.2,
         Func<TimeSpan, CancellationToken, Task>? delayAsync = null,
         Random? random = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool queueOnly = false)
     {
         ArgumentNullException.ThrowIfNull(operation);
         if (maxAttempts < 1)
@@ -72,14 +75,14 @@ internal static class CodexRetryPolicy
             {
                 return await operation(cancellationToken).ConfigureAwait(false);
             }
-            catch (Exception exception) when (attempt < maxAttempts && IsRetryable(exception))
+            catch (Exception exception) when (attempt < maxAttempts && (queueOnly ? exception is CodexQueueFullException : IsRetryable(exception)))
             {
                 TimeSpan cappedDelay = currentDelay <= ceilingDelay ? currentDelay : ceilingDelay;
                 double jitterWindow = cappedDelay.TotalMilliseconds * jitterRatio;
                 double jitter = jitterWindow <= 0
                     ? 0
                     : (rng.NextDouble() * 2.0 - 1.0) * jitterWindow;
-                double totalMilliseconds = Math.Max(0, cappedDelay.TotalMilliseconds + jitter);
+                double totalMilliseconds = Math.Max(0, Math.Min(ceilingDelay.TotalMilliseconds, cappedDelay.TotalMilliseconds + jitter));
                 await sleepAsync(TimeSpan.FromMilliseconds(totalMilliseconds), cancellationToken).ConfigureAwait(false);
                 currentDelay = currentDelay < ceilingDelay
                     ? TimeSpan.FromMilliseconds(Math.Min(ceilingDelay.TotalMilliseconds, currentDelay.TotalMilliseconds * 2))
@@ -177,3 +180,5 @@ internal static class CodexRetryPolicy
 }
 
 
+
+internal sealed class CodexQueueFullException(string message) : CodexServerBusyException(-32001, message, null);

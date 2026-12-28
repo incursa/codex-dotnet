@@ -1,37 +1,42 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-10-02",
+  "updatedAt": "2026-12-28",
   "reviewMode": "pinned-upstream-review",
-  "reviewedAt": "2026-10-02",
-  "comparisonBaselineCommit": "319d03056e9b345fe9d129873c3a808c5df783df",
-  "comparisonHeadCommit": "86a54b051c08f34f373c507ae16a91915ab08700",
-  "comparisonCommitCount": 3872,
+  "reviewedAt": "2026-12-28",
+  "comparisonBaselineCommit": "86a54b051c08f34f373c507ae16a91915ab08700",
+  "comparisonHeadCommit": "cfbdbdcc4a6308425c91e70d30fca332f1bdd530",
+  "comparisonCommitCount": 4037,
   "sourceUrl": "https://github.com/openai/codex",
   "verification": {
-    "verifiedAt": "2026-10-03",
-    "automatedReleasePassed": 363,
-    "liveTestsPassed": 8,
+    "verifiedAt": "2026-12-28",
+    "automatedReleasePassed": 407,
+    "liveTestsPassed": 0,
     "liveTestsFailed": 0,
-    "liveTestsSkipped": 0,
-    "totalTestsDiscovered": 371,
+    "liveTestsSkipped": 8,
+    "totalTestsDiscovered": 415,
     "releaseBuildWarnings": 0,
     "releaseBuildErrors": 0,
-    "liveRuntime": "Codex CLI 0.160 on Windows"
+    "automatedReleaseFailed": 0,
+    "powerShellChecks": "unavailable",
+    "releasePackPassed": true,
+    "diffCheckPassed": true
   },
   "upstreams": {
     "python": {
-      "repoPath": "https://github.com/openai/codex/tree/86a54b051c08f34f373c507ae16a91915ab08700/sdk/python",
-      "monorepoPath": "https://github.com/openai/codex/tree/86a54b051c08f34f373c507ae16a91915ab08700",
+      "repoPath": "https://github.com/openai/codex/tree/cfbdbdcc4a6308425c91e70d30fca332f1bdd530/sdk/python",
+      "monorepoPath": "https://github.com/openai/codex/tree/cfbdbdcc4a6308425c91e70d30fca332f1bdd530",
       "trackedPath": "sdk/python",
-      "lastReviewedCommit": "86a54b051c08f34f373c507ae16a91915ab08700",
-      "changedFileCountSinceBaseline": 40
+      "lastReviewedCommit": "cfbdbdcc4a6308425c91e70d30fca332f1bdd530",
+      "changedFileCountSinceBaseline": 117,
+      "commitCountSinceBaseline": 190
     },
     "typescript": {
-      "repoPath": "https://github.com/openai/codex/tree/86a54b051c08f34f373c507ae16a91915ab08700/sdk/typescript",
-      "monorepoPath": "https://github.com/openai/codex/tree/86a54b051c08f34f373c507ae16a91915ab08700",
+      "repoPath": "https://github.com/openai/codex/tree/cfbdbdcc4a6308425c91e70d30fca332f1bdd530/sdk/typescript",
+      "monorepoPath": "https://github.com/openai/codex/tree/cfbdbdcc4a6308425c91e70d30fca332f1bdd530",
       "trackedPath": "sdk/typescript",
-      "lastReviewedCommit": "86a54b051c08f34f373c507ae16a91915ab08700",
-      "changedFileCountSinceBaseline": 18
+      "lastReviewedCommit": "cfbdbdcc4a6308425c91e70d30fca332f1bdd530",
+      "changedFileCountSinceBaseline": 113,
+      "commitCountSinceBaseline": 71
     }
   },
   "capabilityReview": {
@@ -54,12 +59,31 @@
       "cache-write token accounting",
       "joined-turn event fan-out and history replay",
       "runtime compatibility diagnostics and strict compatibility option",
-      "current app-server v2 approval and thread sandbox wire shapes"
+      "current app-server v2 approval and thread sandbox wire shapes",
+      "custom local process launchers, EOF shutdown, cancellation and queue rejection retries",
+      "explicit in-memory API key initialization, Bedrock login, account identity, plans and spend fields",
+      "provider-scoped model listing, model change notifications and active turn model selection",
+      "client-local tags, saved thread rename, confirmed deletion and lazy resume after restoration",
+      "thread inclusion, exclusion, originator and account filters, section and revision-guarded read state",
+      "full saved turn pagination, lineage, request metadata, message identifiers and item timing",
+      "trusted queued context and standalone idle-thread tool output",
+      "explicit null service tier and section, indexed web search, image references and retained tool outputs",
+      "partial answer phases, retry-aware results, text streams, display text and structured turn errors",
+      "latest turn diff, typed object output with one optional local repair, and local model and thread cost estimates",
+      "thread-scoped host functions, namespaces, deferred discovery, shared read-only execution and isolated jobs",
+      "typed user questions, filtered MCP status, MCP form and URL elicitation and optional DI collaborators",
+      "named child roles and parent turn activity streams",
+      "steering message IDs, metadata and named context, and active turn reviewer, effort, summary and service tier updates"
     ],
     "residual": [
       "newer generated low-level schema fields outside the public high-level SDK scope",
       "Python-specific generated models and runtime behavior outside the .NET high-level surface",
-      "deprecated personality fields and supports_personality compatibility semantics; personality is not a model-tone selector"
+      "deprecated personality fields and supports_personality compatibility semantics; personality is not a model-tone selector",
+      "local MCP hosting, SSE relays and managed connection lifecycles outside the app-server client boundary",
+      "host filesystem helpers and executable hook or confirmation bridges outside the runtime API",
+      "provider and workspace trust discovery for implicit environment login remains delegated to the local CLI",
+      "estimates use supplied usage intervals and prices, without automatic cross-thread attribution",
+      "goal continuations retain independent turn handles and event streams"
     ]
   },
   "evidence": {
@@ -68,14 +92,32 @@
       "src/Incursa.OpenAI.Codex/CodexClient.cs",
       "src/Incursa.OpenAI.Codex/Options.cs",
       "src/Incursa.OpenAI.Codex/ConversationTypes.cs",
-      "src/Incursa.OpenAI.Codex/CodexConfigSerialization.cs"
+      "src/Incursa.OpenAI.Codex/CodexConfigSerialization.cs",
+      "src/Incursa.OpenAI.Codex/AccountLogin.cs",
+      "src/Incursa.OpenAI.Codex/AppServerTransport.cs",
+      "src/Incursa.OpenAI.Codex/CodexTools.cs",
+      "src/Incursa.OpenAI.Codex/ThreadManagement.cs",
+      "src/Incursa.OpenAI.Codex/TurnResults.cs",
+      "src/Incursa.OpenAI.Codex/SubAgentConfiguration.cs",
+      "src/Incursa.OpenAI.Codex/JsonRpcConnection.cs",
+      "src/Incursa.OpenAI.Codex/ProcessAbstractions.cs",
+      "src/Incursa.OpenAI.Codex/CoreTypes.cs",
+      "src/Incursa.OpenAI.Codex/Retry.cs",
+      "src/Incursa.OpenAI.Codex/RuntimeState.cs",
+      "src/Incursa.OpenAI.Codex/TurnExecutionTypes.cs",
+      "src/Incursa.OpenAI.Codex/ExecTransport.cs",
+      "src/Incursa.OpenAI.Codex.Extensions/CodexServiceCollectionExtensions.cs"
     ],
     "tests": [
       "tests/Incursa.OpenAI.Codex.Tests/CodexProtocolTests.cs",
       "tests/Incursa.OpenAI.Codex.Tests/CodexAppServerTransportTests.cs",
       "tests/Incursa.OpenAI.Codex.Tests/CodexContractTypeTests.cs",
       "tests/Incursa.OpenAI.Codex.Tests/CodexSdkParitySurfaceTests.cs",
-      "tests/Incursa.OpenAI.Codex.Tests/CodexRuntimeBehaviorTests.cs"
+      "tests/Incursa.OpenAI.Codex.Tests/CodexRuntimeBehaviorTests.cs",
+      "tests/Incursa.OpenAI.Codex.Tests/CodexUpstreamBehaviorTests.cs",
+      "tests/Incursa.OpenAI.Codex.Tests/CodexRetryPolicyTests.cs",
+      "tests/Incursa.OpenAI.Codex.Tests/CodexInfrastructureTests.cs",
+      "tests/Incursa.OpenAI.Codex.Tests/PublicApiSnapshotTests.cs"
     ]
   }
 }

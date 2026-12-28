@@ -28,6 +28,9 @@ Incursa has processed more than 10,000 Codex messages in its own automation whil
 - [`CodexClient`](src/Incursa.OpenAI.Codex/CodexClient.cs) for starting and managing Codex conversations
 - [`CodexThread`](src/Incursa.OpenAI.Codex/CodexClient.cs) and [`CodexTurn`](src/Incursa.OpenAI.Codex/CodexClient.cs) for stateful and turn-level control
 - typed inputs, events, results, options, and exceptions such as [`CodexClientOptions`](src/Incursa.OpenAI.Codex/Options.cs), [`CodexThreadOptions`](src/Incursa.OpenAI.Codex/Options.cs), [`CodexTurnOptions`](src/Incursa.OpenAI.Codex/Options.cs), [`CodexInputItem`](src/Incursa.OpenAI.Codex/ConversationTypes.cs), [`CodexThreadEvent`](src/Incursa.OpenAI.Codex/ConversationTypes.cs), [`CodexThreadItem`](src/Incursa.OpenAI.Codex/ConversationTypes.cs), [`CodexRunResult`](src/Incursa.OpenAI.Codex/CoreTypes.cs), [`CodexThreadSnapshot`](src/Incursa.OpenAI.Codex/CoreTypes.cs), [`CodexAccountReadResult`](src/Incursa.OpenAI.Codex/CoreTypes.cs), [`CodexAccountRateLimitsResult`](src/Incursa.OpenAI.Codex/CoreTypes.cs), [`CodexRuntimeCapabilities`](src/Incursa.OpenAI.Codex/CoreTypes.cs), [`CodexRuntimeMetadata`](src/Incursa.OpenAI.Codex/CoreTypes.cs), and [`CodexException`](src/Incursa.OpenAI.Codex/Exceptions.cs)
+- [saved thread management](src/Incursa.OpenAI.Codex/ThreadManagement.cs), including local tags, paged turns, revision-checked read state, rename and confirmed deletion
+- [typed structured output](src/Incursa.OpenAI.Codex/TurnResults.cs), text streaming, token cost estimates and mid-turn model selection
+- [thread-scoped functions](src/Incursa.OpenAI.Codex/CodexTools.cs), user questions, MCP prompts and MCP server discovery on AppServer
 - an optional DI companion package, [`Incursa.OpenAI.Codex.Extensions`](src/Incursa.OpenAI.Codex.Extensions/README.md), for `IServiceCollection` registration
 
 ## When To Use This SDK

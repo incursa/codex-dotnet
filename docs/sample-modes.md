@@ -28,7 +28,7 @@ Use this when you want to build a UI or log pipeline around incremental [`CodexT
 
 ## Structured Output
 
-Shows the [`CodexTurnOptions`](../src/Incursa.OpenAI.Codex/Options.cs).`OutputSchema` setting with a JSON schema:
+Shows [`RunStructuredAsync<T>`](../src/Incursa.OpenAI.Codex/TurnResults.cs) deriving a schema from a record and deserializing the response.
 
 ```powershell
 dotnet run --project samples/Incursa.OpenAI.Codex.Sample/Incursa.OpenAI.Codex.Sample.csproj -- --mode structured-output --prompt "Return JSON with answer and confidence."

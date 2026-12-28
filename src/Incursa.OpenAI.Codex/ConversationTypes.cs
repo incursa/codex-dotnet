@@ -26,6 +26,12 @@ public sealed record CodexTextInput() : CodexInputItem("text")
 /// </summary>
 public sealed record CodexImageInput() : CodexInputItem("image")
 {
+    /// <summary>Remote file reference in place of a URL.</summary>
+    public string? FileId { get; init; }
+
+    /// <summary>Image detail requested from the model.</summary>
+    public string? Detail { get; init; }
+
     /// <summary>
     /// Gets or sets the image URL.
     /// </summary>
@@ -37,6 +43,9 @@ public sealed record CodexImageInput() : CodexInputItem("image")
 /// </summary>
 public sealed record CodexLocalImageInput() : CodexInputItem("localImage")
 {
+    /// <summary>Image detail requested from the model.</summary>
+    public string? Detail { get; init; }
+
     /// <summary>
     /// Gets or sets the local file path.
     /// </summary>
@@ -81,6 +90,12 @@ public sealed record CodexMentionInput() : CodexInputItem("mention")
 /// </summary>
 public sealed record CodexExternalMessageInput() : CodexInputItem("externalMessage")
 {
+    /// <summary>Requests retention in model history.</summary>
+    public bool Retain { get; init; }
+
+    /// <summary>Optional runtime display classification for this output.</summary>
+    public string? Kind { get; init; }
+
     /// <summary>Gets the name of the tool or application that supplied the content.</summary>
     public string ToolName { get; init; } = "";
 
@@ -564,6 +579,9 @@ public sealed record CodexItemUpdatedEvent() : CodexThreadEvent("item.updated")
 /// </summary>
 public sealed record CodexItemCompletedEvent() : CodexThreadEvent("item.completed")
 {
+    /// <summary>Reported assistant content token count.</summary>
+    public long? ContentTokenCount { get; init; }
+
     /// <summary>
     /// Gets or sets the thread identifier.
     /// </summary>
@@ -826,6 +844,9 @@ public sealed record CodexGuardianWarningEvent() : CodexThreadEvent("guardianWar
 /// </summary>
 public sealed record CodexAccountUpdatedEvent() : CodexThreadEvent("account.updated")
 {
+    /// <summary>Runtime reason for the update, including workspace routing readiness.</summary>
+    public string? Reason { get; init; }
+
     /// <summary>Gets the auth mode.</summary>
     public CodexAuthMode AuthMode { get; init; } = CodexAuthMode.Unknown;
 
@@ -930,6 +951,15 @@ public sealed record CodexMcpServerOauthLoginCompletedEvent() : CodexThreadEvent
 /// </summary>
 public sealed record CodexMcpServerStartupStatusUpdatedEvent() : CodexThreadEvent("mcpServer.startupStatus.updated")
 {
+    /// <summary>Thread scope of the update.</summary>
+    public string? ThreadId { get; init; }
+
+    /// <summary>Registration environment.</summary>
+    public string? EnvironmentId { get; init; }
+
+    /// <summary>Measured startup duration in milliseconds.</summary>
+    public long? DurationMs { get; init; }
+
     /// <summary>Gets the error message, if any.</summary>
     public string? Error { get; init; }
 
@@ -1596,6 +1626,30 @@ public sealed record CodexUnknownThreadEvent(string UnknownType) : CodexThreadEv
 /// <param name="Type">JSON discriminator for the item kind.</param>
 public abstract record CodexThreadItem(string Type)
 {
+    /// <summary>Projects assistant text, reasoning summaries or errors for display. The transform may suppress the text.</summary>
+    public string? GetDisplayText(Func<string, CodexDisplayContext, string?>? transform = null)
+    {
+        string? text = this switch
+        {
+            CodexAgentMessageItem message => message.Text,
+            CodexReasoningItem reasoning => string.Join("\n", reasoning.Summary ?? []),
+            CodexErrorItem error => error.Message,
+            _ => null,
+        };
+        if (text is null || transform is null)
+        {
+            return text;
+        }
+
+        return transform(text, new CodexDisplayContext(Id, Type, (this as CodexAgentMessageItem)?.Phase, (this as CodexErrorItem)?.Severity));
+    }
+
+    /// <summary>Runtime start time in Unix milliseconds.</summary>
+    public long? StartedAtMs { get; init; }
+
+    /// <summary>Runtime completion time in Unix milliseconds.</summary>
+    public long? CompletedAtMs { get; init; }
+
     /// <summary>
     /// Gets or sets the item identifier.
     /// </summary>
@@ -1733,6 +1787,15 @@ public sealed record CodexFileChangeItem() : CodexThreadItem("fileChange")
 /// </summary>
 public sealed record CodexMcpToolCallItem() : CodexThreadItem("mcpToolCall")
 {
+    /// <summary>Registration scope.</summary>
+    public string? EnvironmentId { get; init; }
+
+    /// <summary>Read-only hint reported by the server.</summary>
+    public bool? ReadOnlyHint { get; init; }
+
+    /// <summary>Providing plugin identifier.</summary>
+    public string? PluginId { get; init; }
+
     /// <summary>
     /// Gets or sets the tool arguments.
     /// </summary>
@@ -1867,6 +1930,12 @@ public sealed record CodexCollabAgentToolCallItem() : CodexThreadItem("collabAge
 /// </summary>
 public sealed record CodexWebSearchItem() : CodexThreadItem("webSearch")
 {
+    /// <summary>Provider search call identifier, when distinct from the item identifier.</summary>
+    public string? CallId { get; init; }
+
+    /// <summary>Standalone search results, when available.</summary>
+    public JsonArray? Results { get; init; }
+
     /// <summary>
     /// Gets or sets the resolved action, if any.
     /// </summary>
@@ -1894,6 +1963,21 @@ public sealed record CodexImageViewItem() : CodexThreadItem("imageView")
 /// </summary>
 public sealed record CodexImageGenerationItem() : CodexThreadItem("imageGeneration")
 {
+    /// <summary>Generated file reference.</summary>
+    public string? FileId { get; init; }
+
+    /// <summary>Backend generation identifier.</summary>
+    public string? GenerationId { get; init; }
+
+    /// <summary>Per-image metadata.</summary>
+    public JsonObject? ImageMetadata { get; init; }
+
+    /// <summary>Observed input files.</summary>
+    public JsonArray? InputImages { get; init; }
+
+    /// <summary>Environment URI of the saved file.</summary>
+    public string? SavedPathUri { get; init; }
+
     /// <summary>
     /// Gets or sets the generated result text or URL.
     /// </summary>
@@ -1958,6 +2042,9 @@ public sealed record CodexTodoListItem() : CodexThreadItem("todoList")
 /// </summary>
 public sealed record CodexErrorItem() : CodexThreadItem("error")
 {
+    /// <summary>Runtime severity, for example warning.</summary>
+    public string? Severity { get; init; }
+
     /// <summary>
     /// Gets or sets the error message.
     /// </summary>
@@ -1975,3 +2062,40 @@ public sealed record CodexUnknownThreadItem(string UnknownType) : CodexThreadIte
     /// </summary>
     public JsonObject? RawPayload { get; init; }
 }
+
+/// <summary>A tool attempt with no detailed invocation record.</summary>
+public sealed record CodexToolCallItem(string Tool) : CodexThreadItem("toolCall");
+
+/// <summary>Previously supplied tool output, independent of a new invocation.</summary>
+public sealed record CodexFunctionCallOutputItem(string Name, string? Namespace, string? Kind, bool IsSteer, JsonNode? Output)
+    : CodexThreadItem("functionCallOutput");
+
+/// <summary>Activity reported on the parent thread for a child thread.</summary>
+public sealed record CodexSubAgentActivityItem(
+    string Kind, string? AgentThreadId, string? AgentPath, string? Model, CodexReasoningEffort? ReasoningEffort)
+    : CodexThreadItem("subAgentActivity");
+
+/// <summary>Signals that the provider's model catalog has changed.</summary>
+public sealed record CodexModelListChangedEvent(string ModelProvider) : CodexThreadEvent("model.list.changed");
+
+/// <summary>Reports a thread move. A null section means the thread left its section.</summary>
+public sealed record CodexThreadSectionChangedEvent(string ThreadId, string? SectionId) : CodexThreadEvent("thread.section.changed");
+
+/// <summary>Reports an updated read position.</summary>
+public sealed record CodexThreadReadStateChangedEvent(string ThreadId, CodexThreadReadState ReadState)
+    : CodexThreadEvent("thread.readState.changed");
+
+/// <summary>Reports permanent deletion of a saved thread.</summary>
+public sealed record CodexThreadDeletedEvent(string ThreadId) : CodexThreadEvent("thread.deleted");
+
+/// <summary>Recovery progress for a configured model provider.</summary>
+public sealed record CodexAuthRecoveryEvent(string ThreadId, string TurnId, string Provider, string Message, bool Completed)
+    : CodexThreadEvent(Completed ? "modelProvider.authRecoveryCompleted" : "modelProvider.authRecoveryStarted");
+
+/// <summary>Indicates whether the client should show model buffering progress.</summary>
+public sealed record CodexModelSafetyBufferingUpdatedEvent(
+    string ThreadId, string TurnId, string Model, bool ShowBufferingUi, string? FasterModel,
+    IReadOnlyList<string> UseCases, IReadOnlyList<string> Reasons) : CodexThreadEvent("model.safetyBuffering.updated");
+
+/// <summary>Detached display metadata, without raw tool arguments or reasoning content.</summary>
+public sealed record CodexDisplayContext(string Id, string Type, CodexMessagePhase? Phase, string? Severity);

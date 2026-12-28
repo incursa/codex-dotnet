@@ -38,8 +38,17 @@ public static class CodexServiceCollectionExtensions
             services.Configure(configure);
         }
 
-        services.TryAddSingleton(sp => new CodexClient(sp.GetRequiredService<IOptions<CodexClientOptions>>().Value));
+        services.TryAddSingleton(CreateClient);
         return services;
+    }
+
+    private static CodexClient CreateClient(IServiceProvider services)
+    {
+        CodexClientOptions options = services.GetRequiredService<IOptions<CodexClientOptions>>().Value;
+        options.UserInputHandler ??= services.GetService<CodexUserInputHandler>();
+        options.McpElicitationHandler ??= services.GetService<CodexMcpElicitationHandler>();
+        options.ProcessLauncher ??= services.GetService<ICodexProcessLauncher>();
+        return new CodexClient(options);
     }
 
     /// <summary>
@@ -56,7 +65,7 @@ public static class CodexServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(configuration);
 
         services.AddOptions<CodexClientOptions>().Bind(configuration);
-        services.TryAddSingleton(sp => new CodexClient(sp.GetRequiredService<IOptions<CodexClientOptions>>().Value));
+        services.TryAddSingleton(CreateClient);
         return services;
     }
 }

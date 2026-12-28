@@ -269,3 +269,13 @@ public sealed class CodexCapabilityNotSupportedException : CodexException
     }
 }
 
+
+/// <summary>Runtime-specific JSON-RPC error without a recognized transient classification.</summary>
+public sealed class CodexRpcException : CodexJsonRpcException
+{
+    /// <summary>Creates an exception preserving the runtime error code and payload.</summary>
+    public CodexRpcException(int code, string message, JsonNode? data = null)
+        : base(code, message, data)
+    {
+    }
+}

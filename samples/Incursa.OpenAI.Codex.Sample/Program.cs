@@ -1,4 +1,4 @@
-using System.Text.Json.Nodes;
+using System.Text.Json;
 using Incursa.OpenAI.Codex;
 using Incursa.OpenAI.Codex.Extensions;
 using Microsoft.Extensions.DependencyInjection;
@@ -140,28 +140,14 @@ internal static class ProgramEntry
             SkipGitRepoCheck = true,
         }).ConfigureAwait(false);
 
-        JsonObject schema = new()
-        {
-            ["type"] = "object",
-            ["properties"] = new JsonObject
-            {
-                ["answer"] = new JsonObject { ["type"] = "string" },
-                ["confidence"] = new JsonObject { ["type"] = "number" },
-            },
-            ["required"] = new JsonArray("answer", "confidence"),
-            ["additionalProperties"] = false,
-        };
-
-        CodexRunResult result = await thread.RunAsync(
-            options.Prompt,
-            new CodexTurnOptions
-            {
-                OutputSchema = schema,
-            }).ConfigureAwait(false);
+        CodexStructuredRunResult<StructuredAnswer> result =
+            await thread.RunStructuredAsync<StructuredAnswer>(options.Prompt).ConfigureAwait(false);
 
         output.WriteLine("Structured output response:");
-        output.WriteLine(result.FinalResponse ?? "(no final response)");
+        output.WriteLine(JsonSerializer.Serialize(result.Output, JsonSerializerOptions.Web));
     }
+
+    private sealed record StructuredAnswer(string Answer, double Confidence);
 
     private static async Task RunImageInputAsync(CodexClient client, SampleOptions options, TextWriter output)
     {

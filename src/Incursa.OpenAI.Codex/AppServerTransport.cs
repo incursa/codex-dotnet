@@ -5,11 +5,18 @@ namespace Incursa.OpenAI.Codex;
 
 // Traceability: REQ-CODEX-SDK-CATALOG-0302, REQ-CODEX-SDK-CATALOG-0303, REQ-CODEX-SDK-CATALOG-0304, REQ-CODEX-SDK-HELPERS-0318, REQ-CODEX-SDK-HELPERS-0319.
 
-internal sealed class CodexAppServerTransport : ICodexTransport
+internal sealed partial class CodexAppServerTransport : ICodexTransport
 {
     private static readonly CodexRuntimeCapabilities SupportedCapabilities = new()
     {
         BackendSelection = CodexBackendSelection.AppServer,
+        SupportsDeleteThread = true,
+        SupportsListThreadTurns = true,
+        SupportsUpdateThreadReadState = true,
+        SupportsTurnModelSwitching = true,
+        SupportsThreadContext = true,
+        SupportsFunctionTools = true,
+        SupportsMcpServerStatus = true,
         SupportsStartThread = true,
         SupportsResumeThread = true,
         SupportsThreadStreaming = true,
@@ -47,6 +54,7 @@ internal sealed class CodexAppServerTransport : ICodexTransport
     private readonly Dictionary<string, List<TaskCompletionSource<CodexAccountLoginCompletedEvent>>> _loginWaiters = new(StringComparer.Ordinal);
     private readonly Dictionary<string, CodexAccountLoginCompletedEvent> _completedLogins = new(StringComparer.Ordinal);
     private int _sessionRegistrationsInFlight;
+    private Exception? _loginFailure;
     private Exception? _notificationFailure;
     private JsonRpcConnection? _connection;
     private ICodexProcess? _process;
@@ -80,6 +88,7 @@ internal sealed class CodexAppServerTransport : ICodexTransport
         await _initializeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            ThrowIfDisposed();
             if (_initialized && _metadata is not null)
             {
                 return _metadata;
@@ -91,7 +100,7 @@ internal sealed class CodexAppServerTransport : ICodexTransport
                 _connection = new JsonRpcConnection(
                     _process,
                     HandleApprovalRequest,
-                    _options.AsyncApprovalHandler is null ? null : HandleApprovalRequestAsync);
+                    HandleApprovalRequestAsync, preserveApprovalOrder: _options.AsyncApprovalHandler is null);
                 await _connection.InitializeStderrDrainAsync(cancellationToken).ConfigureAwait(false);
             }
 
@@ -101,15 +110,32 @@ internal sealed class CodexAppServerTransport : ICodexTransport
                 cancellationToken).ConfigureAwait(false);
 
             await _connection.NotifyAsync("initialized", new JsonObject(), cancellationToken).ConfigureAwait(false);
-            EnsureNotificationDispatcherStarted();
+            CodexRuntimeMetadata metadata = CodexProtocol.NormalizeMetadata(ParseRuntimeMetadata(initializeResponse));
+            if (!string.IsNullOrWhiteSpace(_options.ApiKey))
+            {
+                JsonObject settings = await RequestObjectAsync("config/read", new JsonObject(), cancellationToken).ConfigureAwait(false);
+                if (settings["config"]?["cli_auth_credentials_store"]?.ToString() != "ephemeral")
+                {
+                    throw new CodexInvalidRequestException("The configured API key requires in-memory credential storage.");
+                }
 
-            _metadata = CodexProtocol.NormalizeMetadata(ParseRuntimeMetadata(initializeResponse));
+                JsonObject login = await RequestObjectAsync("account/login/start",
+                    CodexProtocol.BuildApiKeyLoginParams(_options.ApiKey), cancellationToken).ConfigureAwait(false);
+                if (GetString(login, "type") != "apiKey")
+                {
+                    throw new CodexInvalidRequestException("The runtime did not confirm API key authentication.");
+                }
+            }
+
+            _metadata = metadata;
+            EnsureNotificationDispatcherStarted();
             _initialized = true;
             return _metadata;
         }
         catch
         {
             await DisposeConnectionAsync().ConfigureAwait(false);
+            RemoveRoleFiles();
             throw;
         }
         finally
@@ -121,22 +147,19 @@ internal sealed class CodexAppServerTransport : ICodexTransport
     public async Task<CodexThreadHandleState> StartThreadAsync(CodexThreadOptions? options, CancellationToken cancellationToken)
     {
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
-        JsonObject payload = await RequestObjectAsync("thread/start", CodexProtocol.BuildThreadStartParams(options), cancellationToken).ConfigureAwait(false);
-        return CodexProtocol.ParseThreadHandleState(payload, options);
+        return await OpenThreadAsync("thread/start", CodexProtocol.BuildThreadStartParams(options), options, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<CodexThreadHandleState> ResumeThreadAsync(string threadId, CodexThreadOptions? options, CancellationToken cancellationToken)
     {
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
-        JsonObject payload = await RequestObjectAsync("thread/resume", CodexProtocol.BuildThreadResumeParams(threadId, options), cancellationToken).ConfigureAwait(false);
-        return CodexProtocol.ParseThreadHandleState(payload, options);
+        return await OpenThreadAsync("thread/resume", CodexProtocol.BuildThreadResumeParams(threadId, options), options, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<CodexThreadHandleState> ForkThreadAsync(string threadId, CodexThreadForkOptions? options, CancellationToken cancellationToken)
     {
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
-        JsonObject payload = await RequestObjectAsync("thread/fork", CodexProtocol.BuildThreadForkParams(threadId, options), cancellationToken).ConfigureAwait(false);
-        return CodexProtocol.ParseThreadHandleState(payload, options);
+        return await OpenThreadAsync("thread/fork", CodexProtocol.BuildThreadForkParams(threadId, options), options, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<CodexThreadListResult> ListThreadsAsync(CodexThreadListOptions? options, CancellationToken cancellationToken)
@@ -150,7 +173,10 @@ internal sealed class CodexAppServerTransport : ICodexTransport
     {
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
         JsonObject payload = await RequestObjectAsync("thread/read", CodexProtocol.BuildThreadReadParams(threadId, options), cancellationToken).ConfigureAwait(false);
-        return CodexProtocol.ParseThreadSnapshot(GetRequiredObject(payload, "thread"));
+        return CodexProtocol.ParseThreadSnapshot(GetRequiredObject(payload, "thread")) with
+        {
+            ReadState = payload["readState"] is JsonObject state ? CodexProtocol.ParseReadState(state) : null,
+        };
     }
 
     public async Task ArchiveThreadAsync(string threadId, CancellationToken cancellationToken)
@@ -228,6 +254,11 @@ internal sealed class CodexAppServerTransport : ICodexTransport
             if (_completedLogins.TryGetValue(loginId, out CodexAccountLoginCompletedEvent? completed))
             {
                 return completed;
+            }
+
+            if (_loginFailure is not null)
+            {
+                throw _loginFailure;
             }
 
             if (!_loginWaiters.TryGetValue(loginId, out List<TaskCompletionSource<CodexAccountLoginCompletedEvent>>? waiters))
@@ -308,13 +339,30 @@ internal sealed class CodexAppServerTransport : ICodexTransport
             CodexProtocol.BuildThreadGoalSetParams(threadId, objective, status, tokenBudget, tokenBudgetSpecified),
             cancellationToken).ConfigureAwait(false);
 
-        return CodexProtocol.ParseThreadGoal(GetRequiredObject(payload, "goal"));
+        CodexThreadGoal goal = CodexProtocol.ParseThreadGoal(GetRequiredObject(payload, "goal"));
+        lock (_sessionGate)
+        {
+            if (goal.Status == CodexThreadGoalStatus.Active)
+            {
+                _activeGoals.Add(threadId);
+            }
+            else
+            {
+                _activeGoals.Remove(threadId);
+            }
+        }
+        return goal;
     }
 
     public async Task<bool> ClearThreadGoalAsync(string threadId, CancellationToken cancellationToken)
     {
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
         JsonObject payload = await RequestObjectAsync("thread/goal/clear", CodexProtocol.BuildThreadGoalClearParams(threadId), cancellationToken).ConfigureAwait(false);
+        lock (_sessionGate)
+        {
+            _activeGoals.Remove(threadId);
+        }
+
         return payload.TryGetPropertyValue("cleared", out JsonNode? clearedNode)
             && clearedNode is JsonValue clearedValue
             && clearedValue.TryGetValue<bool>(out bool cleared)
@@ -381,12 +429,7 @@ internal sealed class CodexAppServerTransport : ICodexTransport
         BeginSessionRegistration();
         try
         {
-            JsonObject payload = await RequestObjectAsync(
-                "thread/resume",
-                CodexProtocol.BuildThreadResumeParams(threadId, resumeOptions),
-                cancellationToken).ConfigureAwait(false);
-
-            CodexThreadHandleState handle = CodexProtocol.ParseThreadHandleState(payload, resumeOptions);
+            CodexThreadHandleState handle = await ResumeThreadAsync(threadId, resumeOptions, cancellationToken).ConfigureAwait(false);
             CodexTurnRecord? turn = handle.Snapshot.Turns.FirstOrDefault(candidate => string.Equals(candidate.Id, turnId, StringComparison.Ordinal));
             if (turn is null)
             {
@@ -404,19 +447,20 @@ internal sealed class CodexAppServerTransport : ICodexTransport
                 turn.Id,
                 [],
                 BuildAttachedTurnOptions(handle.Snapshot, resumeOptions),
-                async (activeTurnId, steeredInput, token) =>
+                async (activeTurnId, steeredInput, request, token) =>
                 {
-                    await _connection!.RequestAsync(
+                    await RequestAsync(
                         "turn/steer",
-                        CodexProtocol.BuildTurnSteerParams(resolvedThreadId, activeTurnId, steeredInput),
+                        CodexProtocol.BuildTurnSteerParams(resolvedThreadId, activeTurnId, steeredInput, request),
                         token).ConfigureAwait(false);
                 },
                 async (activeTurnId, token) =>
                 {
-                    await _connection!.RequestAsync(
+                    await RequestAsync(
                         "turn/interrupt",
                         CodexProtocol.BuildTurnInterruptParams(resolvedThreadId, activeTurnId),
                         token).ConfigureAwait(false);
+                    _connection?.CancelCallbacks(resolvedThreadId, activeTurnId);
                 },
                 // An attached handle has its own event cursor and consumer lease. The
                 // transport fans out notifications to all handles for the turn.
@@ -443,6 +487,19 @@ internal sealed class CodexAppServerTransport : ICodexTransport
     {
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
 
+        lock (_sessionGate)
+        {
+            if (threadId is not null)
+            {
+                if (_injecting.Contains(threadId))
+                {
+                    throw new CodexInvalidRequestException("Context insertion is in progress.");
+                }
+
+                _starting[threadId] = _starting.GetValueOrDefault(threadId) + 1;
+            }
+        }
+
         BeginSessionRegistration();
         try
         {
@@ -459,19 +516,20 @@ internal sealed class CodexAppServerTransport : ICodexTransport
                 turn.Id,
                 input,
                 options,
-                async (activeTurnId, steeredInput, token) =>
+                async (activeTurnId, steeredInput, request, token) =>
                 {
-                    await _connection!.RequestAsync(
+                    await RequestAsync(
                         "turn/steer",
-                        CodexProtocol.BuildTurnSteerParams(resolvedThreadId, activeTurnId, steeredInput),
+                        CodexProtocol.BuildTurnSteerParams(resolvedThreadId, activeTurnId, steeredInput, request),
                         token).ConfigureAwait(false);
                 },
                 async (activeTurnId, token) =>
                 {
-                    await _connection!.RequestAsync(
+                    await RequestAsync(
                         "turn/interrupt",
                         CodexProtocol.BuildTurnInterruptParams(resolvedThreadId, activeTurnId),
                         token).ConfigureAwait(false);
+                    _connection?.CancelCallbacks(resolvedThreadId, activeTurnId);
                 },
                 // Each returned handle owns its consumer lease. A turn/start
                 // response may join an already active turn (for example after
@@ -487,6 +545,13 @@ internal sealed class CodexAppServerTransport : ICodexTransport
         finally
         {
             EndSessionRegistration();
+            lock (_sessionGate)
+            {
+                if (threadId is not null && --_starting[threadId] == 0)
+                {
+                    _starting.Remove(threadId);
+                }
+            }
         }
     }
 
@@ -498,8 +563,10 @@ internal sealed class CodexAppServerTransport : ICodexTransport
         }
 
         _disposed = true;
-        _initializeGate.Dispose();
+
         await DisposeConnectionAsync().ConfigureAwait(false);
+        RemoveRoleFiles();
+        _tools.Clear();
         FailLoginWaiters(new CodexTransportClosedException());
         _events.Complete();
     }
@@ -527,13 +594,38 @@ internal sealed class CodexAppServerTransport : ICodexTransport
             {
                 JsonObject message = await connection.NextNotificationAsync(CancellationToken.None).ConfigureAwait(false);
                 CodexThreadEvent evt = CodexProtocol.ParseThreadEvent(message);
-                _events.Publish(evt);
                 if (evt is CodexAccountLoginCompletedEvent loginCompleted)
                 {
                     CompleteLogin(loginCompleted);
                 }
 
+                lock (_sessionGate)
+                {
+                    if (evt is CodexThreadGoalUpdatedEvent goal)
+                    {
+                        if (goal.Goal.Status == CodexThreadGoalStatus.Active)
+                        {
+                            _activeGoals.Add(goal.ThreadId);
+                        }
+                        else
+                        {
+                            _activeGoals.Remove(goal.ThreadId);
+                        }
+                    }
+                    if (evt is CodexThreadGoalClearedEvent cleared)
+                    {
+                        _activeGoals.Remove(cleared.ThreadId);
+                    }
+                }
+
+                if (evt is CodexThreadDeletedEvent deleted)
+                {
+                    _tools.TryRemove(deleted.ThreadId, out _);
+                }
+
+                // Route before publishing. A client observer can start another turn immediately.
                 DispatchNotification(evt);
+                _events.Publish(evt);
             }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -546,6 +638,11 @@ internal sealed class CodexAppServerTransport : ICodexTransport
 
     private void DispatchNotification(CodexThreadEvent evt)
     {
+        if (evt is CodexAccountUpdatedEvent or CodexAccountLoginCompletedEvent or CodexModelListChangedEvent)
+        {
+            return;
+        }
+
         (string? turnId, string? threadId) = GetRoutingIdentifiers(evt);
         bool hasRoutingIdentifier = !string.IsNullOrWhiteSpace(turnId) || !string.IsNullOrWhiteSpace(threadId);
 
@@ -554,7 +651,7 @@ internal sealed class CodexAppServerTransport : ICodexTransport
             CodexTurnSession? session = ResolveSessionLocked(turnId, threadId, allowUnkeyedFallback: !hasRoutingIdentifier);
             if (session is null)
             {
-                if (hasRoutingIdentifier || _sessionRegistrationsInFlight > 0)
+                if (_sessionRegistrationsInFlight > 0)
                 {
                     _pendingNotifications.Add(new PendingNotification(evt, turnId, threadId));
                 }
@@ -585,19 +682,8 @@ internal sealed class CodexAppServerTransport : ICodexTransport
 
             if (_sessionRegistrationsInFlight == 0)
             {
+                _pendingNotifications.Clear();
                 CleanupCompletedGroupsLocked();
-
-                if (_notificationFailure is not null)
-                {
-                    _pendingNotifications.Clear();
-                }
-
-                if (_activeSessions.Count == 0)
-                {
-                    _pendingNotifications.RemoveAll(static pending =>
-                        string.IsNullOrWhiteSpace(pending.TurnId)
-                        && string.IsNullOrWhiteSpace(pending.ThreadId));
-                }
             }
         }
     }
@@ -927,6 +1013,7 @@ internal sealed class CodexAppServerTransport : ICodexTransport
         List<TaskCompletionSource<CodexAccountLoginCompletedEvent>> waiters = [];
         lock (_loginGate)
         {
+            _loginFailure = exception;
             foreach (List<TaskCompletionSource<CodexAccountLoginCompletedEvent>> loginWaiters in _loginWaiters.Values)
             {
                 waiters.AddRange(loginWaiters);
@@ -962,19 +1049,22 @@ internal sealed class CodexAppServerTransport : ICodexTransport
         };
     }
 
-    private async Task<JsonNode?> RequestAsync(string method, JsonObject? parameters, CancellationToken cancellationToken)
+    private async Task<JsonNode?> RequestAsync(string method, JsonObject? parameters, CancellationToken cancellationToken, Action<JsonNode?>? bind = null)
     {
         if (_connection is null)
         {
             throw new CodexTransportClosedException();
         }
 
-        return await _connection.RequestAsync(method, parameters, cancellationToken).ConfigureAwait(false);
+        JsonRpcConnection connection = _connection;
+        return await CodexRetryPolicy.RetryOnOverloadAsync(
+            token => connection.RequestAsync(method, parameters?.DeepClone().AsObject(), token, bind),
+            cancellationToken: cancellationToken, queueOnly: true).ConfigureAwait(false);
     }
 
-    private async Task<JsonObject> RequestObjectAsync(string method, JsonObject parameters, CancellationToken cancellationToken)
+    private async Task<JsonObject> RequestObjectAsync(string method, JsonObject parameters, CancellationToken cancellationToken, Action<JsonNode?>? bind = null)
     {
-        JsonNode? payload = await RequestAsync(method, parameters, cancellationToken).ConfigureAwait(false);
+        JsonNode? payload = await RequestAsync(method, parameters, cancellationToken, bind).ConfigureAwait(false);
         if (payload is not JsonObject obj)
         {
             throw new CodexInvalidRequestException($"{method} response must be a JSON object.");
@@ -990,6 +1080,10 @@ internal sealed class CodexAppServerTransport : ICodexTransport
     {
         string executablePath = CodexExecutableResolver.Resolve(_options);
         List<string> args = BuildLaunchArguments();
+        await AddRoleOverridesAsync(args, cancellationToken).ConfigureAwait(false);
+        args.Add("app-server");
+        args.Add("--listen");
+        args.Add("stdio://");
         ICodexProcessLauncher launcher = _options.ProcessLauncher ?? new ProcessCodexProcessLauncher();
         return await launcher.StartAsync(
             new CodexProcessStartInfo(
@@ -1024,9 +1118,16 @@ internal sealed class CodexAppServerTransport : ICodexTransport
             args.Add(overrideValue);
         }
 
-        args.Add("app-server");
-        args.Add("--listen");
-        args.Add("stdio://");
+        if (!string.IsNullOrWhiteSpace(_options.BaseUrl))
+        {
+            args.Add("--config");
+            args.Add($"openai_base_url={System.Text.Json.JsonSerializer.Serialize(_options.BaseUrl)}");
+        }
+        if (!string.IsNullOrWhiteSpace(_options.ApiKey))
+        {
+            args.Add("--config");
+            args.Add("cli_auth_credentials_store=\"ephemeral\"");
+        }
         return args;
     }
 
@@ -1047,6 +1148,11 @@ internal sealed class CodexAppServerTransport : ICodexTransport
         JsonObject? request,
         CancellationToken cancellationToken)
     {
+        if (method is "item/tool/call" or "item/tool/requestUserInput" or "mcpServer/elicitation/request")
+        {
+            return await HandleToolRequestAsync(method, request, cancellationToken).ConfigureAwait(false);
+        }
+
         if (_options.AsyncApprovalHandler is not null)
         {
             CodexApprovalDecision decision = await _options.AsyncApprovalHandler(
@@ -1171,6 +1277,10 @@ internal sealed class CodexAppServerTransport : ICodexTransport
             CodexThreadGoalUpdatedEvent goalUpdated => (goalUpdated.TurnId, goalUpdated.ThreadId),
             CodexThreadGoalClearedEvent goalCleared => (null, goalCleared.ThreadId),
             CodexThreadStatusChangedEvent statusChanged => (null, statusChanged.ThreadId),
+            CodexThreadDeletedEvent deleted => (null, deleted.ThreadId),
+            CodexThreadSectionChangedEvent section => (null, section.ThreadId),
+            CodexThreadReadStateChangedEvent read => (null, read.ThreadId),
+            CodexMcpServerStartupStatusUpdatedEvent startup => (null, startup.ThreadId),
             CodexThreadArchivedEvent archived => (null, archived.ThreadId),
             CodexThreadClosedEvent closed => (null, closed.ThreadId),
             CodexThreadCompactedEvent compacted => (compacted.TurnId, compacted.ThreadId),
@@ -1190,6 +1300,8 @@ internal sealed class CodexAppServerTransport : ICodexTransport
             CodexReasoningTextDeltaEvent reasoningTextDelta => (reasoningTextDelta.TurnId, reasoningTextDelta.ThreadId),
             CodexReasoningSummaryPartAddedEvent reasoningSummaryPartAdded => (reasoningSummaryPartAdded.TurnId, reasoningSummaryPartAdded.ThreadId),
             CodexReasoningSummaryTextDeltaEvent reasoningSummaryTextDelta => (reasoningSummaryTextDelta.TurnId, reasoningSummaryTextDelta.ThreadId),
+            CodexAuthRecoveryEvent recovery => (recovery.TurnId, recovery.ThreadId),
+            CodexModelSafetyBufferingUpdatedEvent buffering => (buffering.TurnId, buffering.ThreadId),
             CodexModelReroutedEvent modelRerouted => (modelRerouted.TurnId, modelRerouted.ThreadId),
             CodexModelVerificationEvent modelVerification => (modelVerification.TurnId, modelVerification.ThreadId),
             CodexThreadRealtimeStartedEvent realtimeStarted => (null, realtimeStarted.ThreadId),
@@ -1208,21 +1320,20 @@ internal sealed class CodexAppServerTransport : ICodexTransport
 
     private CodexTurnSession? ResolveSessionLocked(string? turnId, string? threadId, bool allowUnkeyedFallback)
     {
-        if (!string.IsNullOrWhiteSpace(turnId) && _sessionsByTurnId.TryGetValue(turnId, out CodexTurnSession? byTurn))
+        if (!string.IsNullOrWhiteSpace(turnId))
         {
-            return byTurn;
+            // A control request may have rebound a handle after an active-turn mismatch.
+            if (!_sessionsByTurnId.TryGetValue(turnId, out CodexTurnSession? byTurn) || byTurn.Id != turnId)
+            {
+                byTurn = _activeSessions.FirstOrDefault(session => session.Id == turnId);
+            }
+
+            return byTurn is not null && (string.IsNullOrWhiteSpace(threadId) || threadId == byTurn.ThreadId) ? byTurn : null;
         }
 
         if (!string.IsNullOrWhiteSpace(threadId) && _sessionsByThreadId.TryGetValue(threadId, out CodexTurnSession? byThread))
         {
             return byThread;
-        }
-
-        if (!string.IsNullOrWhiteSpace(turnId)
-            && string.IsNullOrWhiteSpace(threadId)
-            && _activeSessions.Count == 1)
-        {
-            return _activeSessions[0];
         }
 
         if (allowUnkeyedFallback && _activeSessions.Count > 0)
