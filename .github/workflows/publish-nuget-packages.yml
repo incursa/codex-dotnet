@@ -1,11 +1,14 @@
 name: Qualify NuGet packages for signed release
 
+run-name: ${{ inputs.request_signed_promotion && format('Publish {0}', inputs.version) || format('Sign {0}', inputs.version) }}
+
 on:
-  push:
-    tags:
-      - "v*.*.*"
   workflow_dispatch:
     inputs:
+      expected_commit:
+        description: Require this exact protected main commit for automatic requests
+        required: false
+        type: string
       request_signed_promotion:
         description: Request one central review to sign and publish to NuGet.org
         type: boolean
@@ -44,23 +47,25 @@ jobs:
         id: version
         shell: bash
         env:
+          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
           REQUESTED_VERSION: ${{ inputs.version }}
           SIGN_ONLY: ${{ inputs.sign_only }}
           PROMOTION: ${{ inputs.request_signed_promotion }}
           SIGNED_ONLY: ${{ vars.SIGNED_RELEASES_ONLY }}
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            if [[ "$GITHUB_REPOSITORY_ID" != 1190914687 || "$GITHUB_REPOSITORY" != incursa/codex-dotnet ||
-                  "$GITHUB_REF" != refs/heads/main || "$GITHUB_REF_PROTECTED" != true ||
-                  "$GITHUB_RUN_ATTEMPT" != 1 || "$SIGNED_ONLY" != true ||
-                  ( "$SIGN_ONLY:$PROMOTION" != true:false && "$SIGN_ONLY:$PROMOTION" != false:true ) ]]; then
-              echo "Choose exactly one signing mode on a fresh protected main dispatch with signed releases enabled." >&2
-              exit 1
-            fi
-            version="$REQUESTED_VERSION"
-          else
-            version="${GITHUB_REF_NAME#v}"
+          if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch || "$GITHUB_REPOSITORY_ID" != 1190914687 ||
+                "$GITHUB_REPOSITORY" != incursa/codex-dotnet || "$GITHUB_REF" != refs/heads/main ||
+                "$GITHUB_REF_PROTECTED" != true || "$GITHUB_RUN_ATTEMPT" != 1 || "$SIGNED_ONLY" != true ||
+                ( "$SIGN_ONLY:$PROMOTION" != true:false && "$SIGN_ONLY:$PROMOTION" != false:true ) ||
+                ( -n "$EXPECTED_COMMIT" && "$GITHUB_SHA" != "$EXPECTED_COMMIT" ) ]]; then
+            echo "Expected a fresh protected main dispatch for the selected commit and signing mode." >&2
+            exit 1
+          fi
+          version="$REQUESTED_VERSION"
+          if [[ "$PROMOTION" == true ]]; then
+            plan=$(pwsh -NoProfile -File scripts/release.ps1 -Plan)
+            jq -e --arg version "$version" '.version == $version' <<< "$plan"
           fi
           [[ "${#version}" -le 80 && "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
           echo "version=$version" >> "$GITHUB_OUTPUT"

@@ -143,44 +143,37 @@ dotnet run -c Release --project benchmarks/Incursa.OpenAI.Codex.Benchmarks.cspro
 
 ## Release and Versioning
 
-The package version is stored in `Directory.Build.props`. Releases should be cut with `scripts/release.ps1` instead of hand-editing the version or tag.
+After successful push CI on protected main, the release workflow compares package inputs
+with the last stable tag. A documentation or parity report change alone does not start
+a release. Pending package changes remain eligible until a verified release is tagged.
 
-The release script supports the protected-main workflow used by this repository:
+`scripts/release.ps1` compares the shipped API baselines for both libraries. Removed
+entries select a major release, additions select a minor release and other package
+changes select a patch. Both unshipped files must be empty. The workflow passes the
+calculated version to restore, build and pack. The version in `Directory.Build.props`
+is a local build default. There is no version commit or separate release pull request.
 
-1. Finds the latest `v*.*.*` tag.
-2. Compares `PublicAPI.Shipped.txt` baselines against that tag.
-3. Requires `PublicAPI.Unshipped.txt` files to be empty.
-4. Chooses a major, minor, or patch bump from public API changes.
-5. In preparation mode, updates `Directory.Build.props`, runs the Release test suite, checks the diff, commits the prepared version, and optionally pushes the branch for review.
-6. After the prepared commit is merged and `origin/main` is current, finalization verifies a clean checkout at exactly `origin/main`, reruns the Release test suite, creates the annotated tag, and optionally pushes that tag.
+Run `./scripts/release.ps1 -DryRun` with full history and tags to preview the next
+version for the committed tree. Run `./scripts/Test-ReleaseWorkflow.ps1` to exercise
+the release decisions with local fixtures.
 
-Prepare a release branch with the version bump and test evidence:
+The workflow requests one central review for signing and public distribution.
+Review the source revision, both package identities, version and NuGet.org destination
+together. Approve only the current candidate if another change landed while waiting.
 
-```powershell
-./scripts/release.ps1 -PrepareOnly
-```
+The scheduled check downloads both published packages from NuGet.org, verifies
+the signing certificate, and matches the package identities, version and repository
+commit to a successful publication request. It creates an annotated tag on that
+commit and generates GitHub release notes. A later merge cannot move the tag.
+The check runs every 15 minutes and can also be started from **Release signed packages**.
 
-After the pull request is merged, fetch the protected main branch and finalize
-the already prepared version without bumping it again:
-
-```powershell
-git fetch origin main --tags
-git checkout --detach origin/main
-dotnet restore Incursa.OpenAI.Codex.slnx
-./scripts/release.ps1 -Finalize
-```
-
-Use `-RunLiveTests` with either phase when the local Codex executable and
-authentication are available. Add `-NoPush` when you are deliberately running
-the phase locally without publishing the prepared branch or final tag. Use
-`-DryRun` to inspect the selected release kind and next version without
-modifying files.
-
-Validate the protected-main workflow fixture with:
-
-```powershell
-./scripts/Test-ReleaseWorkflow.ps1
-```
+If only one package appears, check the central publication receipt and recover the
+missing package through the approved publication workflow. Never overwrite a tag or
+upload packages directly. A failed or rejected request is not automatically resubmitted
+for the same commit and version. After resolving the cause, start a fresh qualification
+on protected main with the calculated version and the public promotion option.
+For certificate rotation, update the expected author fingerprint in
+`scripts/automatic-release.py` after verifying the replacement with the signing service.
 
 If public API changes are intentional, update the public API baselines first:
 
@@ -192,7 +185,7 @@ Remove-Item Env:UPDATE_PUBLIC_API_BASELINES
 
 ### Signed NuGet packages
 
-Version tags run qualification only. After packing both Release projects into
+After packing both Release projects into
 `artifacts/packages`, run `python3 -I -B scripts/test-signing-handoff.py`.
 The check builds temporary archives for both signing modes and uses local
 artifact responses to exercise the producer guard. It cannot request signatures,
@@ -202,8 +195,8 @@ The two libraries form one release. Each first-party DLL must be signed and
 verified before its containing package is signed. Manual dispatch requires a
 fresh protected main run, signed releases enabled and exactly one signing mode.
 The workflow prepares an attested candidate and verifies both packages.
-Hold submission until inside-out signing is activated for the exact revision,
-version and profile. Never submit the libraries for package-only signing.
+Central intake binds the current protected revision and version to the approved
+inside-out signing profile. Never submit the libraries for package-only signing.
 The central workflow collects eligible requests after the producer succeeds.
 Review signing and NuGet.org publication together. Never push packages or symbols directly.
 

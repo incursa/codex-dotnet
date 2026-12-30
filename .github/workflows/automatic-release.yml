@@ -1,0 +1,87 @@
+name: Release signed packages
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+concurrency:
+  group: signed-main-release
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    if: >-
+      github.repository_id == '1190914687' && github.ref == 'refs/heads/main' && github.ref_protected &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.id == 1190914687 && github.event.workflow_run.head_sha == github.sha))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      action: ${{ steps.plan.outputs.action }}
+      version: ${{ steps.plan.outputs.version }}
+      commit: ${{ steps.plan.outputs.commit }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          global-json-file: global.json
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I -B scripts/automatic-release.py
+
+  request:
+    needs: inspect
+    if: needs.inspect.outputs.action == 'request'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Qualify the tested revision for one signing and publication review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.inspect.outputs.version }}
+          COMMIT: ${{ needs.inspect.outputs.commit }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" == "$COMMIT" ]]
+          gh workflow run publish-nuget-packages.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f version="$VERSION" -f expected_commit="$COMMIT" -f sign_only=false -f request_signed_promotion=true
+
+  tag:
+    needs: inspect
+    if: needs.inspect.outputs.action == 'tag' || needs.inspect.outputs.action == 'notes'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Record the verified package revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.inspect.outputs.version }}
+          COMMIT: ${{ needs.inspect.outputs.commit }}
+          ACTION: ${{ needs.inspect.outputs.action }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          tag="v$VERSION"
+          if [[ "$ACTION" == tag ]]; then
+            object=$(gh api "$repo/git/tags" -f tag="$tag" -f message="Verified NuGet release $tag" \
+              -f object="$COMMIT" -f type=commit --jq .sha)
+            gh api "$repo/git/refs" -f ref="refs/tags/$tag" -f sha="$object"
+          fi
+          [[ "$(gh api "$repo/commits/$tag" --jq .sha)" == "$COMMIT" ]]
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "$tag"

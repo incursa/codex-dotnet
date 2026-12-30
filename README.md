@@ -140,7 +140,7 @@ See [`samples/Incursa.OpenAI.Codex.Sample/README.md`](samples/Incursa.OpenAI.Cod
 
 ## Release And Versioning
 
-- Package versioning and shared NuGet metadata live in `Directory.Build.props`.
+- Local builds use the default version and shared package metadata in `Directory.Build.props`. Published builds use the version calculated from release tags.
 - Release cuts are driven by [`scripts/release.ps1`](scripts/release.ps1).
 - Public API compatibility is tracked through `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt` in each package project.
 - See [`docs/maintainer-readiness.md`](docs/maintainer-readiness.md) for the release and pack flow.
