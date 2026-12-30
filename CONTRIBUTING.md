@@ -90,7 +90,7 @@ Live Codex integration checks are skipped unless explicitly enabled. Record the 
 
 Cut releases with [scripts/release.ps1](scripts/release.ps1). Do not hand-edit the release tag or version when that script is available.
 
-The release script is the semver source of truth. It compares the current public API baseline files against the latest `v*.*.*` tag, updates `Directory.Build.props`, runs the Release test suite, commits, tags, and pushes.
+The release script is the semver source of truth. It compares the current public API baseline files against the latest `v*.*.*` tag. After successful CI, the release workflow requests signing and publication together. It tags the published commit after verifying both signed packages on NuGet.org.
 
 ## Pull Request Expectations
 
