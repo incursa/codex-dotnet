@@ -65,23 +65,41 @@ jobs:
     needs: inspect
     if: needs.inspect.outputs.action == 'tag' || needs.inspect.outputs.action == 'notes'
     runs-on: ubuntu-latest
+    environment: release-tags
     permissions:
       contents: write
+    env:
+      VERSION: ${{ needs.inspect.outputs.version }}
+      COMMIT: ${{ needs.inspect.outputs.commit }}
     steps:
-      - name: Record the verified package revision
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        if: needs.inspect.outputs.action == 'tag'
+        with:
+          ref: ${{ needs.inspect.outputs.commit }}
+          persist-credentials: false
+      - name: Create the annotated tag on the verified revision
+        if: needs.inspect.outputs.action == 'tag'
+        env:
+          RELEASE_TAG_KEY: ${{ secrets.RELEASE_TAG_KEY }}
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$COMMIT" ]]
+          tag="v$VERSION"
+          git -c user.name="$GITHUB_REPOSITORY_OWNER" -c user.email="$GITHUB_REPOSITORY_OWNER@users.noreply.github.com" \
+            tag -a "$tag" "$COMMIT" -m "Verified NuGet release $tag"
+          printf '%s\n' 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$RUNNER_TEMP/known_hosts"
+          eval "$(ssh-agent -s)"
+          trap 'ssh-agent -k >/dev/null' EXIT
+          ssh-add - <<< "$RELEASE_TAG_KEY"
+          unset RELEASE_TAG_KEY
+          export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts"
+          git push "git@github.com:$GITHUB_REPOSITORY.git" "refs/tags/$tag:refs/tags/$tag"
+      - name: Generate notes for the published revision
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.inspect.outputs.version }}
-          COMMIT: ${{ needs.inspect.outputs.commit }}
-          ACTION: ${{ needs.inspect.outputs.action }}
         run: |
           set -euo pipefail
           repo="repos/$GITHUB_REPOSITORY"
           tag="v$VERSION"
-          if [[ "$ACTION" == tag ]]; then
-            object=$(gh api "$repo/git/tags" -f tag="$tag" -f message="Verified NuGet release $tag" \
-              -f object="$COMMIT" -f type=commit --jq .sha)
-            gh api "$repo/git/refs" -f ref="refs/tags/$tag" -f sha="$object"
-          fi
           [[ "$(gh api "$repo/commits/$tag" --jq .sha)" == "$COMMIT" ]]
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "$tag"

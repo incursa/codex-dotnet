@@ -172,6 +172,9 @@ missing package through the approved publication workflow. Never overwrite a tag
 upload packages directly. A failed or rejected request is not automatically resubmitted
 for the same commit and version. After resolving the cause, start a fresh qualification
 on protected main with the calculated version and the public promotion option.
+The tagging job uses the repository-specific deploy key in the main-only
+`release-tags` environment. Review new deploy keys before adding them because
+the creation rule applies to all deploy keys. Keep tag updates and deletions restricted.
 For certificate rotation, update the expected author fingerprint in
 `scripts/automatic-release.py` after verifying the replacement with the signing service.
 
