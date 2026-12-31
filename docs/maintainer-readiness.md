@@ -147,15 +147,11 @@ After successful push CI on protected main, the release workflow compares packag
 with the last stable tag. A documentation or parity report change alone does not start
 a release. Pending package changes remain eligible until a verified release is tagged.
 
-`scripts/release.ps1` compares the shipped API baselines for both libraries. Removed
-entries select a major release, additions select a minor release and other package
-changes select a patch. Both unshipped files must be empty. The workflow passes the
-calculated version to restore, build and pack. The version in `Directory.Build.props`
-is a local build default. There is no version commit or separate release pull request.
-
-Run `./scripts/release.ps1 -DryRun` with full history and tags to preview the next
-version for the committed tree. Run `./scripts/Test-ReleaseWorkflow.ps1` to exercise
-the release decisions with local fixtures.
+The shared release workflow compares the CI packages against the published
+API surface and calculates the next version. The local `scripts/release.ps1`
+preview uses the shipped API text files for manual qualification. Automatic
+requests identify the tested revision and supply the version to restore, build
+and pack. No version commit or separate release pull request is required.
 
 The workflow requests one central review for signing and public distribution.
 Review the source revision, both package identities, version and NuGet.org destination
@@ -175,8 +171,7 @@ on protected main with the calculated version and the public promotion option.
 The tagging job uses the repository-specific deploy key in the main-only
 `release-tags` environment. Review new deploy keys before adding them because
 the creation rule applies to all deploy keys. Keep tag updates and deletions restricted.
-For certificate rotation, update the expected author fingerprint in
-`scripts/automatic-release.py` after verifying the replacement with the signing service.
+For certificate rotation, update the expected author fingerprint in the shared release workflow after verifying the replacement with the signing service.
 
 If public API changes are intentional, update the public API baselines first:
 

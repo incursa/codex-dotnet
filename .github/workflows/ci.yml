@@ -79,3 +79,11 @@ jobs:
         run: |
           sha256sum --strict --check .github/signing/producer-guard.sha256
           python3 -I -B scripts/test-signing-handoff.py
+      - name: Retain main packages for API comparison
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nuget-packages
+          path: artifacts/packages/*.nupkg
+          if-no-files-found: error
+          retention-days: 14
