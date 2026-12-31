@@ -63,7 +63,7 @@ jobs:
             exit 1
           fi
           version="$REQUESTED_VERSION"
-          if [[ "$PROMOTION" == true ]]; then
+          if [[ "$PROMOTION" == true && -z "$EXPECTED_COMMIT" ]]; then
             plan=$(pwsh -NoProfile -File scripts/release.ps1 -Plan)
             jq -e --arg version "$version" '.version == $version' <<< "$plan"
           fi
