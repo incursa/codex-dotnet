@@ -18,3 +18,13 @@ Call out anything reviewers should pay attention to:
 - [ ] I have not included credentials, private transcripts, private repository paths, or local Codex auth state.
 - [ ] I updated documentation, samples, requirements, or public API baselines when the public surface changed.
 - [ ] I listed reviewer notes where they are relevant.
+
+## Work item and verification
+
+- Work item or related issue
+- Acceptance criteria met
+- Tests run and results
+- Checks skipped and why
+- Compatibility, documentation and release impact
+
+<!-- Use a closing reference only when this change completes the issue. Keep review evidence safe to share. -->
