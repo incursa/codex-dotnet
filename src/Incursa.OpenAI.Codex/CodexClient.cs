@@ -778,7 +778,7 @@ public sealed partial class CodexThread
     /// <summary>
     /// Gets the thread identifier when it is known.
     /// </summary>
-    public string? Id => _id;
+    public string? Id => Volatile.Read(ref _id);
 
     /// <summary>
     /// Runs a turn with a single text input and waits for completion.
@@ -877,15 +877,6 @@ public sealed partial class CodexThread
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(input);
-        lock (_queued)
-        {
-            if (_queued.Count > 0)
-            {
-                input = [.. _queued, .. input];
-                _queued.Clear();
-            }
-        }
-
         input = CodexProtocol.NormalizePrompt(input);
         if (options?.OutputSchema is not null and not System.Text.Json.Nodes.JsonObject)
         {
@@ -897,15 +888,44 @@ public sealed partial class CodexThread
             await ResumeIfNeededAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        string? threadId = _id;
+        string? threadId = Id;
         if (_client.Options.BackendSelection == CodexBackendSelection.AppServer && string.IsNullOrWhiteSpace(threadId))
         {
             threadId = await EnsureThreadIdAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        CodexTurnSession session = await _client.StartTurnAsync(threadId, input, _defaults, MergeTurnOptions(options), cancellationToken).ConfigureAwait(false);
+        CodexTextInput[]? context = null;
+        lock (_queued)
+        {
+            if (_queued.Count > 0)
+            {
+                context = _queued.ToArray();
+                input = [.. context, .. input];
+                _queued.Clear();
+            }
+        }
+
+        CodexTurnSession session;
+        try
+        {
+            session = await _client.StartTurnAsync(threadId, input, _defaults, MergeTurnOptions(options), cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception error) when (context is not null && error is ArgumentException or CodexCapabilityNotSupportedException)
+        {
+            // Local rejection precedes delivery. Don't replay context after an ambiguous transport failure.
+            lock (_queued)
+            {
+                _queued.InsertRange(0, context);
+            }
+            throw;
+        }
+
         _started = true;
-        if (!string.IsNullOrWhiteSpace(session.ThreadId))
+        if (_client.Options.BackendSelection == CodexBackendSelection.Exec && threadId is null)
+        {
+            session.OnThreadIdAvailable(id => Interlocked.CompareExchange(ref _id, id, null));
+        }
+        else if (!string.IsNullOrWhiteSpace(session.ThreadId))
         {
             _id = session.ThreadId;
         }

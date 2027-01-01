@@ -87,6 +87,19 @@ public sealed class JsonRpcConnectionEdgeTests
     [Fact]
     [Trait("Requirement", "REQ-CODEX-SDK-TRANSPORT-0247")]
     [CoverageType(RequirementCoverageType.Edge)]
+    public async Task RequestAsync_ClosesEvenWhenStderrStaysOpen()
+    {
+        ScriptedCodexProcess process = new();
+        process.StdIn.LineWritten = _ => process.StdOut.Complete();
+        await using JsonRpcConnection connection = new(process, (_, _) => new JsonObject());
+        await Assert.ThrowsAsync<CodexTransportClosedException>(() =>
+            connection.RequestAsync("turn/start", null, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(3)));
+        Assert.False(process.HasExited);
+    }
+
+    [Fact]
+    [Trait("Requirement", "REQ-CODEX-SDK-TRANSPORT-0247")]
+    [CoverageType(RequirementCoverageType.Edge)]
     public async Task RequestAsync_ReturnsNullWhenTheResponseHasNoResultPayload()
     {
         ScriptedCodexProcess process = new();

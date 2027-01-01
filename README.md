@@ -140,8 +140,8 @@ See [`samples/Incursa.OpenAI.Codex.Sample/README.md`](samples/Incursa.OpenAI.Cod
 
 ## Release And Versioning
 
-- Local builds use the default version and shared package metadata in `Directory.Build.props`. Published builds use the version calculated from release tags.
-- Release cuts are driven by [`scripts/release.ps1`](scripts/release.ps1).
+- Local builds use the default version in `Directory.Build.props`. Main CI builds both comparison packages at the highest merged stable version so the shared workflow can compare their compiled APIs with NuGet.org.
+- The shared workflow selects the automatic release version. Use [`scripts/release.ps1 -Plan`](scripts/release.ps1) to preview manual qualification from the shipped API baselines.
 - Public API compatibility is tracked through `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt` in each package project.
 - See [`docs/maintainer-readiness.md`](docs/maintainer-readiness.md) for the release and pack flow.
 

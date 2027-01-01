@@ -37,8 +37,12 @@ internal sealed class CodexExecTransport : ICodexTransport
     private readonly CodexTurnConsumerGate _turnConsumerGate;
     private readonly CodexBroadcastObservable<CodexThreadEvent> _events = new();
     private readonly SemaphoreSlim _initializeGate = new(1, 1);
+    private readonly object _turnGate = new();
+    private readonly CancellationTokenSource _shutdown = new();
+    private readonly TaskCompletionSource _drained = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private int _activeTurns;
     private string? _executablePath;
-    private bool _disposed;
+    private volatile bool _disposed;
     private CodexRuntimeMetadata? _metadata;
 
     public CodexExecTransport(CodexClientOptions options, CodexTurnConsumerGate turnConsumerGate)
@@ -196,7 +200,7 @@ internal sealed class CodexExecTransport : ICodexTransport
         CancellationToken cancellationToken)
         => Task.FromException<CodexTurnSession>(new CodexCapabilityNotSupportedException(nameof(CodexThread.AttachTurnAsync), CodexBackendSelection.Exec));
 
-    public Task<CodexTurnSession> StartTurnAsync(
+    public async Task<CodexTurnSession> StartTurnAsync(
         string? threadId,
         IReadOnlyList<CodexInputItem> input,
         CodexThreadOptions? threadOptions,
@@ -204,17 +208,56 @@ internal sealed class CodexExecTransport : ICodexTransport
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        ThrowIfDisposed();
-        _executablePath ??= CodexExecutableResolver.Resolve(_options);
+        lock (_turnGate)
+        {
+            ThrowIfDisposed();
+            _activeTurns++;
+        }
 
-        return StartTurnCoreAsync(threadId, input, threadOptions, options, cancellationToken);
+        try
+        {
+            _executablePath ??= CodexExecutableResolver.Resolve(_options);
+            return await StartTurnCoreAsync(threadId, input, threadOptions, options, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            // A successful launch transfers this lifetime to the output pump.
+            EndTurn();
+            throw;
+        }
     }
 
-    public ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
-        _disposed = true;
+        lock (_turnGate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            if (_activeTurns == 0)
+            {
+                _drained.TrySetResult();
+            }
+        }
+
+        await _shutdown.CancelAsync().ConfigureAwait(false);
+        await _drained.Task.ConfigureAwait(false);
+        _shutdown.Dispose();
         _events.Complete();
-        return ValueTask.CompletedTask;
+    }
+
+    private void EndTurn()
+    {
+        lock (_turnGate)
+        {
+            if (--_activeTurns == 0 && _disposed)
+            {
+                _drained.TrySetResult();
+            }
+        }
     }
 
     private void ThrowIfDisposed()
@@ -234,7 +277,8 @@ internal sealed class CodexExecTransport : ICodexTransport
     {
         string prompt = NormalizeInput(input, out IReadOnlyList<string> images);
         string turnId = CreateTurnId();
-        CodexOutputSchemaFile schemaFile = await CodexOutputSchemaFile.CreateAsync(options?.OutputSchema, cancellationToken).ConfigureAwait(false);
+        using var startup = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);
+        CodexOutputSchemaFile schemaFile = await CodexOutputSchemaFile.CreateAsync(options?.OutputSchema, startup.Token).ConfigureAwait(false);
         ICodexProcess process;
 
         try
@@ -246,7 +290,12 @@ internal sealed class CodexExecTransport : ICodexTransport
                     args,
                     options?.WorkingDirectory ?? threadOptions?.WorkingDirectory,
                     CodexExecutableResolver.BuildEnvironment(_options)),
-                cancellationToken).ConfigureAwait(false);
+                startup.Token).ConfigureAwait(false);
+            if (_disposed)
+            {
+                await process.DisposeAsync().ConfigureAwait(false);
+                throw new CodexTransportClosedException();
+            }
         }
         catch
         {
@@ -279,6 +328,7 @@ internal sealed class CodexExecTransport : ICodexTransport
 
         try
         {
+            using CancellationTokenRegistration shutdown = _shutdown.Token.Register(process.Kill);
             Task stderrTask = DrainStderrAsync(process, stderrLines);
 
             using (CancellationTokenRegistration cancellationRegistration = cancellationToken.Register(() => process.Kill()))
@@ -317,6 +367,7 @@ internal sealed class CodexExecTransport : ICodexTransport
                 string tail = BuildStderrTail(stderrLines);
                 CodexThreadEvent failedEvent = new CodexTurnFailedEvent
                 {
+                    IsTransportFailure = true,
                     ThreadId = session.ThreadId,
                     Turn = new CodexTurnRecord
                     {
@@ -338,6 +389,7 @@ internal sealed class CodexExecTransport : ICodexTransport
         {
             CodexThreadEvent failedEvent = new CodexTurnFailedEvent
             {
+                IsTransportFailure = true,
                 ThreadId = session.ThreadId,
                 Turn = new CodexTurnRecord
                 {
@@ -373,6 +425,7 @@ internal sealed class CodexExecTransport : ICodexTransport
             }
 
             session.CompleteWriter();
+            EndTurn();
         }
     }
 

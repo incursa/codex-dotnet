@@ -626,6 +626,20 @@ public sealed class CodexUpstreamBehaviorTests
     }
 
     [Fact]
+    [Trait("Requirement", "REQ-CODEX-SDK-LIFECYCLE-0300")]
+    public async Task AppServer_EofDoesNotManufactureATerminalResult()
+    {
+        await using CodexClient client = Client();
+        CodexTurn turn = await (await client.StartThreadAsync()).StartTurnAsync("test");
+        _process.Complete();
+        CodexTurnResult result = await turn.RunToResultAsync().WaitAsync(Timeout);
+        Assert.False(result.TerminalEventSeen);
+        Assert.Equal(CodexTurnTerminalState.Incomplete, result.TerminalState);
+        Assert.Equal("turn.stream.failed", result.TerminalEventType);
+        Assert.NotNull(result.Error);
+    }
+
+    [Fact]
     [Trait("Requirement", "REQ-CODEX-SDK-0021")]
     public async Task Interrupt_CancelsOutstandingToolWithoutSendingALateResult()
     {

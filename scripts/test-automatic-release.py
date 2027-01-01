@@ -21,6 +21,10 @@ class ReleaseTests(unittest.TestCase):
                 git("commit", "-m", "Fixture")
                 return git("rev-parse", "HEAD")
 
+            def comparison():
+                return subprocess.check_output(["pwsh", "-NoProfile", "-File", "scripts/release.ps1",
+                                                "-ComparisonVersion"], cwd=root, text=True).strip()
+
             def version(sha="HEAD"):
                 import json
                 result = subprocess.run(["pwsh", "-NoProfile", "-File", "scripts/release.ps1",
@@ -67,6 +71,25 @@ class ReleaseTests(unittest.TestCase):
                 version()
             self.assertFalse(git("status", "--porcelain"))
             self.assertEqual(git("tag").splitlines(), ["v2.4.0", "v2.5.0"])
+
+            # Comparison builds use the highest merged stable tag, even when
+            # a lower release or a preview tag is closer to the current tip.
+            pending.write_text("")
+            commit()
+            git("tag", "v2.10.0")
+            git("switch", "-q", "-c", "other")
+            (root / "other").touch()
+            commit()
+            git("tag", "v4.0.0")
+            git("switch", "-q", "main")
+            (root / "eng").mkdir()
+            (root / "eng" / "pack.props").touch()
+            commit()
+            git("tag", "v2.9.0")
+            git("tag", "v3.0.0-preview.1")
+            git("tag", "v03.0.0")
+            self.assertEqual(comparison(), "2.10.0")
+            self.assertEqual(version(), "2.10.1")
 
 if __name__ == "__main__":
     unittest.main()

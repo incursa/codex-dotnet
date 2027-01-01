@@ -147,11 +147,18 @@ After successful push CI on protected main, the release workflow compares packag
 with the last stable tag. A documentation or parity report change alone does not start
 a release. Pending package changes remain eligible until a verified release is tagged.
 
-The shared release workflow compares the CI packages against the published
-API surface and calculates the next version. The local `scripts/release.ps1`
-preview uses the shipped API text files for manual qualification. Automatic
-requests identify the tested revision and supply the version to restore, build
-and pack. No version commit or separate release pull request is required.
+Main push CI fetches the full tag history. `scripts/release.ps1 -ComparisonVersion`
+selects the highest merged stable three-part version. CI uses that version for
+both packages, including the extension's dependency on the core library.
+This keeps assembly versions aligned with the published baseline during API
+comparison. Comparison packages are for analysis only.
+
+The shared workflow compares the compiled APIs with NuGet.org and chooses the
+release version. For manual qualification, `scripts/release.ps1 -Plan` compares
+the shipped API text against the same tag. Check any discrepancy before
+requesting publication. Qualification restores, builds and packs the tested
+revision with the final requested version. No version commit or separate
+release pull request is required.
 
 The workflow requests one central review for signing and public distribution.
 Review the source revision, both package identities, version and NuGet.org destination
