@@ -2,6 +2,7 @@
 param(
     [switch]$DryRun,
     [switch]$Plan,
+    [switch]$ComparisonVersion,
     [string]$Revision = 'HEAD'
 )
 
@@ -11,16 +12,22 @@ $ErrorActionPreference = 'Stop'
 function Invoke-Release {
     $commit = git rev-parse --verify --end-of-options "$Revision^{commit}"
     if ($LASTEXITCODE -ne 0) { throw 'Invalid release revision.' }
-    $tag = git describe --first-parent --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' HEAD
-    if ($LASTEXITCODE -ne 0 -or $tag -cnotmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
+    $tags = @(git tag --merged HEAD --list 'v*')
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot read release tags.' }
+    $tag = $tags |
+        Where-Object { $_ -cmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' } |
+        Sort-Object { [version]$_.Substring(1) } -Descending |
+        Select-Object -First 1
+    if (-not $tag) {
         throw 'Expected a stable release tag on the main history.'
     }
+    $baseline = $tag.Substring(1)
+    if ($ComparisonVersion) { return $baseline }
     $history = @(git rev-list --first-parent "$tag..HEAD")
     if ($LASTEXITCODE -ne 0 -or ($Revision -ne 'HEAD' -and $commit -notin $history -and
             $commit -ne (git rev-parse HEAD))) { throw 'Release revision is outside the current release interval.' }
-    $baseline = $tag.Substring(1)
     $version = $null
-    git diff --quiet $tag $commit -- src NuGet Directory.Build.props Directory.Build.targets Directory.Packages.props global.json
+    git diff --quiet $tag $commit -- src NuGet 'Directory.*' global.json eng packages
     if ($LASTEXITCODE -eq 1) {
         $kind = Get-PublicApiReleaseKind -BaselineTag $tag -Commit $commit
         $version = Get-NextVersion -CurrentVersion $baseline -ReleaseKind $kind

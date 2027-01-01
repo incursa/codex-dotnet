@@ -986,6 +986,7 @@ internal sealed partial class CodexAppServerTransport : ICodexTransport
         {
             CodexThreadEvent failedEvent = new CodexTurnFailedEvent
             {
+                IsTransportFailure = true,
                 ThreadId = session.ThreadId,
                 Turn = new CodexTurnRecord
                 {

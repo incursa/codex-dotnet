@@ -9,6 +9,8 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   build-test-pack:
     runs-on: ubuntu-latest
@@ -23,20 +25,40 @@ jobs:
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
 
+      - name: Match the published version for API comparison
+        id: comparison
+        if: >-
+          github.repository_id == '1190914687' && github.repository_owner == 'incursa' &&
+          github.repository == 'incursa/codex-dotnet' &&
+          toJSON(github.event.repository.id) == '1190914687' &&
+          github.event.repository.full_name == 'incursa/codex-dotnet' &&
+          toJSON(github.event.repository.fork) == 'false' &&
+          toJSON(github.event.repository.private) == 'false' &&
+          github.event.repository.visibility == 'public' &&
+          github.ref == 'refs/heads/main' && toJSON(github.ref_protected) == 'true' &&
+          github.sha != '' && github.workflow_sha == github.sha &&
+          github.event_name == 'push'
+        shell: pwsh
+        run: |
+          $version = ./scripts/release.ps1 -ComparisonVersion
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "msbuild=-p:Version=$version" >> $env:GITHUB_OUTPUT
+
       - name: Restore
-        run: dotnet restore Incursa.OpenAI.Codex.slnx
+        run: dotnet restore Incursa.OpenAI.Codex.slnx ${{ steps.comparison.outputs.msbuild }}
 
       - name: Build
-        run: dotnet build Incursa.OpenAI.Codex.slnx --no-restore --configuration Release -p:ContinuousIntegrationBuild=true
+        run: dotnet build Incursa.OpenAI.Codex.slnx --no-restore --configuration Release -p:ContinuousIntegrationBuild=true ${{ steps.comparison.outputs.msbuild }}
 
       - name: Run tests
-        run: dotnet test Incursa.OpenAI.Codex.slnx --no-build --configuration Release -v minimal
+        run: dotnet test Incursa.OpenAI.Codex.slnx --no-build --configuration Release -v minimal ${{ steps.comparison.outputs.msbuild }}
 
       - name: Validate protected-branch release workflow
         shell: pwsh
@@ -72,15 +94,25 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force artifacts/packages | Out-Null
-          dotnet pack src/Incursa.OpenAI.Codex/Incursa.OpenAI.Codex.csproj --configuration Release --no-build --output artifacts/packages /p:ContinuousIntegrationBuild=true
-          dotnet pack src/Incursa.OpenAI.Codex.Extensions/Incursa.OpenAI.Codex.Extensions.csproj --configuration Release --no-build --output artifacts/packages /p:ContinuousIntegrationBuild=true
+          dotnet pack src/Incursa.OpenAI.Codex/Incursa.OpenAI.Codex.csproj --configuration Release --no-build --output artifacts/packages /p:ContinuousIntegrationBuild=true ${{ steps.comparison.outputs.msbuild }}
+          dotnet pack src/Incursa.OpenAI.Codex.Extensions/Incursa.OpenAI.Codex.Extensions.csproj --configuration Release --no-build --output artifacts/packages /p:ContinuousIntegrationBuild=true ${{ steps.comparison.outputs.msbuild }}
 
       - name: Exercise the signing handoff offline
         run: |
           sha256sum --strict --check .github/signing/producer-guard.sha256
-          python3 -I -B scripts/test-signing-handoff.py
+          python3 -I -B scripts/test-signing-handoff.py ${{ steps.comparison.outputs.version }}
       - name: Retain main packages for API comparison
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: >-
+          github.repository_id == '1190914687' && github.repository_owner == 'incursa' &&
+          github.repository == 'incursa/codex-dotnet' &&
+          toJSON(github.event.repository.id) == '1190914687' &&
+          github.event.repository.full_name == 'incursa/codex-dotnet' &&
+          toJSON(github.event.repository.fork) == 'false' &&
+          toJSON(github.event.repository.private) == 'false' &&
+          github.event.repository.visibility == 'public' &&
+          github.ref == 'refs/heads/main' && toJSON(github.ref_protected) == 'true' &&
+          github.sha != '' && github.workflow_sha == github.sha &&
+          github.event_name == 'push'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: nuget-packages

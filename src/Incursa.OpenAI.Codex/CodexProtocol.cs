@@ -982,7 +982,7 @@ internal static class CodexProtocol
     {
         return new CodexThreadSummary
         {
-            Id = GetString(payload, "id") ?? string.Empty,
+            Id = GetString(payload, "id") ?? GetString(payload, "thread_id") ?? GetString(payload, "threadId") ?? string.Empty,
             Name = GetString(payload, "name"),
             Model = GetString(payload, "model"),
             ReasoningEffort = GetString(payload, "reasoningEffort") is { } effort ? ParseReasoningEffort(effort) : null,

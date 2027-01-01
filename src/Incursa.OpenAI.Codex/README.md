@@ -67,6 +67,17 @@ The API supports both backend modes:
 
 Use [`AppServer`](https://github.com/incursa/codex-dotnet/blob/main/src/Incursa.OpenAI.Codex/Enums.cs) when you need long-lived conversations, [`CodexThread`](https://github.com/incursa/codex-dotnet/blob/main/src/Incursa.OpenAI.Codex/CodexClient.cs) management, or turn control. Use [`Exec`](https://github.com/incursa/codex-dotnet/blob/main/src/Incursa.OpenAI.Codex/Enums.cs) when you only need prompt-in, response-out behavior.
 
+For sequential Exec turns, reuse the same thread handle. The first turn can
+return before the runtime reports its thread ID. Once available, the handle
+uses that ID to resume the conversation on the next turn. Disposing the
+client stops its active Exec processes and releases their output schemas.
+
+Text added with `QueueContextAsync` stays queued if local input validation
+rejects a turn. The next valid request receives that text once, in order.
+If the connection closes before a runtime terminal event, `RunToResultAsync`
+reports `Incomplete` and `TerminalEventSeen = false`. Check `Error` for the
+transport details. The raw stream still reports a failure event.
+
 The app-server v2 thread-start request uses the current wire shapes: a simple
 approval mode is a string such as `"on-request"`, and a granular policy uses
 snake_case keys such as `mcp_elicitations` and `request_permissions`. Thread

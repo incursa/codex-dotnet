@@ -799,6 +799,118 @@ public sealed class CodexRuntimeBehaviorTests
         Assert.Equal("Codex exec exited unexpectedly with code 7.", failed.Turn.Error!.Message);
         Assert.Contains("stderr-two", failed.Turn.Error!.AdditionalDetails ?? string.Empty, StringComparison.Ordinal);
         Assert.Contains("stderr-one", failed.Turn.Error.AdditionalDetails ?? string.Empty, StringComparison.Ordinal);
+        CodexTurnResult result = await turn.RunToResultAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.False(result.TerminalEventSeen);
+        Assert.False(result.FinalResponseComplete);
+        Assert.Equal("turn.stream.failed", result.TerminalEventType);
+        Assert.Equal(CodexTurnTerminalState.Incomplete, result.TerminalState);
+        Assert.Equal(failed.Turn.Error, result.Error);
+        Assert.Equal(failed.Turn.Error.Message, result.ErrorMessage);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("Requirement", "REQ-CODEX-SDK-TRANSPORT-0237")]
+    public async Task Exec_BindsAnnouncedIdForFollowUpTurns(bool delayed)
+    {
+        ScriptedCodexProcess process = new();
+        ScriptedCodexProcessLauncher launcher = new() { Factory = _ => process };
+        await using CodexClient client = CreateExecClient(launcher);
+        CodexThread thread = await client.StartThreadAsync();
+        if (!delayed)
+        {
+            process.EnqueueStdout("""{"type":"thread.started","thread":{"id":"t"}}""");
+        }
+
+        CodexTurn turn = await thread.StartTurnAsync("first");
+        if (delayed)
+        {
+            Assert.Null(thread.Id);
+            process.EnqueueStdout("""{"type":"thread.started","thread_id":"t"}""");
+        }
+
+        process.EnqueueStdout("""{"type":"turn.completed","turn":{"id":"one","status":"completed"}}""");
+        process.Complete();
+        await turn.RunAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal("t", turn.ThreadId);
+        Assert.Equal("t", thread.Id);
+        launcher.Factory = null;
+        await thread.StartTurnAsync("second");
+        Assert.Equal(["resume", "t"], launcher.StartInfos.Last().Arguments.TakeLast(2));
+        launcher.LastProcess!.Complete();
+    }
+
+    [Fact]
+    [Trait("Requirement", "REQ-CODEX-SDK-TRANSPORT-0237")]
+    public async Task Exec_DisposalStopsOutstandingProcessesAndReleasesSchemas()
+    {
+        ScriptedCodexProcessLauncher launcher = new();
+        await using CodexClient client = CreateExecClient(launcher);
+        CodexTurnOptions options = new() { OutputSchema = new JsonObject() };
+        CodexTurn first = await (await client.StartThreadAsync()).StartTurnAsync("first", options);
+        ScriptedCodexProcess one = launcher.LastProcess!;
+        CodexTurn second = await (await client.StartThreadAsync()).StartTurnAsync("second", options);
+        ScriptedCodexProcess two = launcher.LastProcess!;
+        await Task.WhenAll(one.StdOut.ReadStarted, two.StdOut.ReadStarted).WaitAsync(TimeSpan.FromSeconds(5));
+        string[] schemas = launcher.StartInfos.Select(p => GetArgumentValue(p.Arguments, "--output-schema")).ToArray();
+        Assert.All(schemas, path => Assert.True(File.Exists(path)));
+
+        await client.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(one.KillCalled && one.HasExited);
+        Assert.True(two.KillCalled && two.HasExited);
+        Assert.All(schemas, path => Assert.False(File.Exists(path)));
+        foreach (CodexTurn turn in new[] { first, second })
+        {
+            CodexTurnResult result = await turn.RunToResultAsync().WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.False(result.TerminalEventSeen);
+            Assert.Equal(CodexTurnTerminalState.Incomplete, result.TerminalState);
+        }
+    }
+
+    [Fact]
+    [Trait("Requirement", "REQ-CODEX-SDK-TRANSPORT-0237")]
+    public async Task Exec_DisposalWaitsForAnInFlightLaunchAndClosesItsProcess()
+    {
+        DelayedProcessLauncher launcher = new();
+        await using CodexClient client = new(new CodexClientOptions
+        {
+            BackendSelection = CodexBackendSelection.Exec,
+            CodexPathOverride = "codex",
+            ProcessLauncher = launcher,
+        });
+        CodexThread thread = await client.StartThreadAsync();
+        Task<CodexTurn> pending = thread.StartTurnAsync("first");
+        await launcher.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Task disposing = client.DisposeAsync().AsTask();
+        Assert.False(disposing.IsCompleted);
+        ScriptedCodexProcess process = new();
+        launcher.Launched.SetResult(process);
+        await disposing.WaitAsync(TimeSpan.FromSeconds(5));
+        await Assert.ThrowsAsync<CodexTransportClosedException>(() => pending);
+        Assert.True(process.HasExited);
+    }
+
+    [Fact]
+    [Trait("Requirement", "REQ-CODEX-SDK-0032")]
+    public async Task QueuedContext_SurvivesLocalValidationAndIsSentOnceInOrder()
+    {
+        ScriptedCodexProcessLauncher launcher = new();
+        await using CodexClient client = CreateExecClient(launcher);
+        CodexThread thread = await client.StartThreadAsync();
+        await thread.QueueContextAsync("one");
+        await Assert.ThrowsAsync<ArgumentException>(() => thread.StartTurnAsync("invalid", new CodexTurnOptions { OutputSchema = new JsonArray() }));
+        await thread.QueueContextAsync("two");
+        await Assert.ThrowsAsync<CodexCapabilityNotSupportedException>(() =>
+            thread.StartTurnAsync([new CodexImageInput { FileId = "unsupported" }]));
+        Assert.Empty(launcher.StartInfos);
+
+        await thread.StartTurnAsync("three");
+        Assert.Equal(string.Join(Environment.NewLine + Environment.NewLine, "one", "two", "three"), launcher.LastProcess!.StdIn.Text);
+        launcher.LastProcess.Complete();
+        await thread.StartTurnAsync("four");
+        Assert.Equal("four", launcher.LastProcess!.StdIn.Text);
+        launcher.LastProcess.Complete();
     }
 
     [Fact]
@@ -1015,6 +1127,18 @@ public sealed class CodexRuntimeBehaviorTests
         }
 
         throw new InvalidOperationException($"Argument '{name}' was not present.");
+    }
+
+    private sealed class DelayedProcessLauncher : ICodexProcessLauncher
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource<ICodexProcess> Launched { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task<ICodexProcess> StartAsync(CodexProcessStartInfo startInfo, CancellationToken cancellationToken)
+        {
+            Started.SetResult();
+            return Launched.Task;
+        }
     }
 
     private sealed class ThrowingCodexProcessLauncher : ICodexProcessLauncher

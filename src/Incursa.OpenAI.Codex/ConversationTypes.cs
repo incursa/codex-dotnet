@@ -511,6 +511,8 @@ public sealed record CodexTurnCompletedEvent() : CodexThreadEvent("turn.complete
 /// </summary>
 public sealed record CodexTurnFailedEvent() : CodexThreadEvent("turn.failed")
 {
+    internal bool IsTransportFailure { get; init; }
+
     /// <summary>
     /// Gets or sets the thread identifier.
     /// </summary>

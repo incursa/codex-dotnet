@@ -356,6 +356,16 @@ internal sealed class CodexTurnOutcomeBuilder
                 ApplyTerminalTurn(evt.Type, completedTurn.Turn, timestamp, events);
                 break;
 
+            case CodexTurnFailedEvent { IsTransportFailure: true } transportFailure:
+                BindThreadId(transportFailure.ThreadId);
+                BindTurnId(transportFailure.Turn.Id);
+                _terminalEventType = SyntheticStreamFailedType;
+                _error = transportFailure.Turn.Error;
+                _errorMessage = _error?.Message;
+                AddEvent(events, SyntheticStreamFailedType, CodexTurnEventKind.Error, CodexTurnEventImportance.Critical,
+                    "Turn stream failed", _errorMessage, timestamp, isUserVisibleByDefault: true);
+                break;
+
             case CodexTurnFailedEvent failedTurn:
                 BindThreadId(failedTurn.ThreadId);
                 ApplyTerminalTurn(evt.Type, failedTurn.Turn, timestamp, events);

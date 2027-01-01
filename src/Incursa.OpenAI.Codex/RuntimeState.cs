@@ -14,6 +14,7 @@ internal sealed class CodexTurnSession
     private bool _consumerClaimed;
     private bool _interruptRequested;
     private string _threadId;
+    private Action<string>? _onThreadId;
     private string _id;
     private CodexTurnStatus _status = CodexTurnStatus.InProgress;
     private CodexTurnError? _error;
@@ -259,6 +260,21 @@ internal sealed class CodexTurnSession
         }
     }
 
+    // Exec can announce the thread before or after the first turn handle is returned.
+    internal void OnThreadIdAvailable(Action<string> bind)
+    {
+        lock (_gate)
+        {
+            if (string.IsNullOrWhiteSpace(_threadId))
+            {
+                _onThreadId = bind;
+                return;
+            }
+
+            bind(_threadId);
+        }
+    }
+
     public void AppendEvent(CodexThreadEvent evt)
     {
         lock (_gate)
@@ -318,6 +334,12 @@ internal sealed class CodexTurnSession
                     _status = CodexTurnStatus.Failed;
                     _error = threadError.Error;
                     break;
+            }
+
+            if (_onThreadId is { } bind && !string.IsNullOrWhiteSpace(_threadId))
+            {
+                _onThreadId = null;
+                bind(_threadId);
             }
         }
 

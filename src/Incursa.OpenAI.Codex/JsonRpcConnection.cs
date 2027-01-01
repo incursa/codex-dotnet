@@ -193,8 +193,8 @@ internal sealed class JsonRpcConnection : IAsyncDisposable
             }
 
             _started = true;
-            _stdoutTask = ReadLoopAsync(_shutdown.Token);
             _stderrTask = DrainStderrAsync(_shutdown.Token);
+            _stdoutTask = ReadLoopAsync(_shutdown.Token);
         }
     }
 
@@ -212,6 +212,13 @@ internal sealed class JsonRpcConnection : IAsyncDisposable
                 string? line = await _process.StandardOutput.ReadLineAsync().ConfigureAwait(false);
                 if (line is null)
                 {
+                    // The two pipes can signal EOF in either order. Give pending diagnostics
+                    // a chance to drain without blocking if the child leaves stderr open.
+                    if (_stderrTask is { IsCompleted: false } drain)
+                    {
+                        await Task.WhenAny(drain, Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken)).ConfigureAwait(false);
+                    }
+
                     throw new CodexTransportClosedException($"The Codex app-server closed stdout. stderr_tail={GetStderrTail()}");
                 }
 
