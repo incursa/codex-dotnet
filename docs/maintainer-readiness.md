@@ -147,6 +147,14 @@ After successful push CI on protected main, the release workflow compares packag
 with the last stable tag. A documentation or parity report change alone does not start
 a release. Pending package changes remain eligible until a verified release is tagged.
 
+Forks and pull requests can build and test with read-only permissions. Only
+push CI on this public repository's protected main can retain comparison
+packages. The release workflow accepts an initial successful CI push for the
+current revision, a scheduled check or a fresh manual dispatch. A CI rerun
+can refresh packages for the next scheduled check. It cannot trigger a
+release directly. Qualification also requires signed releases to be enabled
+and exactly one of signing only or signing with public distribution.
+
 Main push CI fetches the full tag history. `scripts/release.ps1 -ComparisonVersion`
 selects the highest merged stable three-part version. CI uses that version for
 both packages, including the extension's dependency on the core library.

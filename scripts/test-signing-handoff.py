@@ -76,7 +76,7 @@ def check_batch(folder, version, commit, public):
     endpoint = f"repos/{repo}/actions/artifacts/202"
     files = {p.name: p.read_bytes() for p in folder.iterdir()}
 
-    def verify(*, contents=files, profile=PROFILE, source=run, **changes):
+    def verify(*, contents=files, profile=PROFILE, source=run, repository=event["repository"], **changes):
         buffer = BytesIO()
         with ZipFile(buffer, "w") as archive:
             for name, data in contents.items():
@@ -87,12 +87,17 @@ def check_batch(folder, version, commit, public):
                       size_in_bytes=len(blob), digest="sha256:" + digest)
         responses = {endpoint: json.dumps(record), endpoint + "/zip": blob}
         with patch.object(BATCH["guard"], "api", side_effect=responses.__getitem__):
-            return BATCH["candidate"](profile, event, dict(env, SOURCE_DIGEST=digest) | changes)
+            return BATCH["candidate"](profile, dict(event, repository=repository), dict(env, SOURCE_DIGEST=digest) | changes)
 
     destination = "public" if public else "sign-only"
     mode = "request-signed-promotion" if public else "sign-only"
     tests.assertEqual(verify(), dict(profile=BINDING, version=version, mode=mode, destination=destination))
+    for change in (dict(fork=True), dict(fork="false"), dict(private=True), dict(private=None),
+                   dict(default_branch="dev"), dict(id=1), dict(full_name="other/project")):
+        with tests.assertRaises(ValueError):
+            verify(repository=dict(event["repository"], **change))
     for changes in (dict(SIGNED_ONLY="false"), dict(GITHUB_RUN_ATTEMPT="2"), dict(GITHUB_REF_PROTECTED="false"),
+                    dict(GITHUB_EVENT_NAME="pull_request"), dict(GITHUB_REF="refs/tags/v1.0.0"),
                     dict(GITHUB_WORKFLOW_SHA="0" * 40), dict(SOURCE_DIGEST="0" * 64),
                     dict(profile=dict(PROFILE, packages=PROFILE["packages"][:1])),
                     dict(source=dict(run, head_repository_id=1))):
