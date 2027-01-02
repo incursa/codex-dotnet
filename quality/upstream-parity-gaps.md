@@ -1,39 +1,35 @@
-# Upstream parity policy
+# Upstream Parity Review
 
-The upstream Python and TypeScript Codex SDKs inform this package's high-level behavior. This repository claims parity only for capabilities that map to a maintained .NET API and focused test evidence; it does not claim exhaustive parity with generated protocol schemas.
+Status: current after the latest Python and TypeScript upstream comparison.
 
-## Review inputs
+## Current Read
 
-- Upstream repository: [`github.com/openai/codex`](https://github.com/openai/codex)
-- Primary behavioral inputs: the public Python and TypeScript SDK surfaces
-- Local machine-readable record: [`upstream-parity.json`](upstream-parity.json)
-- Review command: `scripts/Invoke-UpstreamParityReview.ps1`
+- Upstream repo: `/home/runner/work/codex-dotnet/codex-dotnet/.upstream/openai-codex`
+- Reviewed baseline commit: `cfbdbdcc4a6308425c91e70d30fca332f1bdd530`
+- Upstream head commit: `cfbdbdcc4a6308425c91e70d30fca332f1bdd530`
+- The Python SDK is the primary source of truth for this comparison.
+- The TypeScript SDK is still checked because both SDKs live in the same upstream monorepo.
 
-The machine-readable record may pin revisions so a review can be reproduced. Do not copy those revision identifiers, commit counts, or one-run outcomes into evergreen documentation.
+## Compared Paths
 
-## Supported high-level surface
+### Python SDK
 
-The .NET package provides maintained high-level operations for the following areas.
+- Tracked path: `sdk/python`
+- Baseline commit: `cfbdbdcc4a6308425c91e70d30fca332f1bdd530`
+- Latest commit range: `cfbdbdcc4a6308425c91e70d30fca332f1bdd530..cfbdbdcc4a6308425c91e70d30fca332f1bdd530`
+- Commit count: 0
+- Changed file count: 0
 
-- client construction, disposal, metadata, and runtime initialization
-- account login, logout, cancellation, and account inspection
-- saved thread browsing, local tags, rename, confirmed deletion, read state, start, resume, fork, archive, unarchive, and model listing
-- context insertion, model switching, structured output, text streaming and estimated token costs
-- thread-scoped host functions, user prompts, child activity, MCP discovery and elicitation
-- turn run, streaming, steer, interrupt, history, and external-message handling
-- nested configuration, reasoning effort, service-tier, source-attribution, and section filtering
-- raw CLI configuration overrides and preserved raw payload access where documented
-- app-server approval and sandbox policies that the installed runtime can represent.
+### TypeScript SDK
 
-The public API and focused tests are authoritative for exact names and wire mappings.
+- Tracked path: `sdk/typescript`
+- Baseline commit: `cfbdbdcc4a6308425c91e70d30fca332f1bdd530`
+- Latest commit range: `cfbdbdcc4a6308425c91e70d30fca332f1bdd530..cfbdbdcc4a6308425c91e70d30fca332f1bdd530`
+- Commit count: 0
+- Changed file count: 0
 
-## Deliberate limitations
+## Notes
 
-- MCP discovery and callback support cover the app-server client role. Hosting servers, proxying transports and managing local workspace files are outside this boundary.
-- Expanded generated thread, turn, and list schemas are not fully modeled in the high-level .NET contracts. Use preserved raw payloads where available.
-- Legacy personality fields remain compatibility metadata and should not be used to select model tone.
-- `CodexApprovalMode.OnFailure` remains for source compatibility. App-server callers should use a mode supported by their installed runtime; the exec backend may pass CLI-specific values through configuration.
+- No upstream SDK changes are pending relative to the recorded baseline.
+- Keep the Python SDK as the primary review source when the next upstream delta lands.
 
-## Review rule
-
-Update [`upstream-parity.json`](upstream-parity.json) and focused tests when upstream behavior changes. Update this policy only when the supported boundary or review method changes. Point-in-time findings belong in the review artifact, work item, or pull request.
